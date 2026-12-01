@@ -17,18 +17,12 @@ This project contains a python server for contacting the Gemini API.
       `source venv/bin/activate` (#macOS / Linux) or  
       `venv\Scripts\activate` (# Windows)  
    c. Install packages: `pip install -r requirements.txt`
-7. install google genai and flask python packages: `pip install -q -U google-genai flask flask-cors`
-8. Get the Gemini API key: got to `https://aistudio.google.com/app/apikey` and create an api key.  
-9. Add API Key in the PATH:  
-   For MacOS:    
-      `echo 'export GEMINI_API_KEY="your_actual_api_key_here"' >> ~/.zshrc`  
-      `source ~/.zshrc`    
-   For Windows in Powershell:  
-       `[System.Environment]::SetEnvironmentVariable("GEMINI_API_KEY", "your_actual_api_key_here", "User")`
-10. Check API key:  
-    For MacOS: `echo $GEMINI_API_KEY`  
-    For Windows: `echo $env:GEMINI_API_KEY`
-12. Run the server: `python app.py`. This should start the server in `http://127.0.0.1:5001`
+7. Get a Kilo AI Gateway API key.
+8. Set the environment variable (macOS/Linux example):  
+   `export KILO_API_KEY="your_actual_api_key_here"`  
+   Windows (PowerShell): `$env:KILO_API_KEY="your_actual_api_key_here"`  
+   Optional: set `KILO_BASE_URL` (default `https://ai-gateway.kilo.ai/api/v1`) and `KILO_MODEL` (default `anthropic/claude-sonnet-4.5`).
+9. Run the server: `python app.py`. This should start the server in `http://127.0.0.1:5001`
 
 ## Client setup
 This is Vue.js app. To install, do the following,
