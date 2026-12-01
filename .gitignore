@@ -1,6 +1,6 @@
 
-# macOS Finder metadata
-.DS_Store
+# Research Sources
+sources/
 
 # Dependencies and virtualenvs
 node_modules/
