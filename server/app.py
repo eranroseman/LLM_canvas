@@ -11,10 +11,10 @@ CORS(app)  # Allow Vue frontend to call the API
 #   KILO_API_KEY   - your Kilo gateway API key
 # Optional overrides:
 #   KILO_BASE_URL  - defaults to the Kilo gateway endpoint
-#   KILO_MODEL     - defaults to anthropic/claude-sonnet-4.5
+#   KILO_MODEL     - defaults to deepseek/deepseek-v4-flash
 KILO_API_KEY = os.environ.get("KILO_API_KEY")
 KILO_BASE_URL = os.environ.get("KILO_BASE_URL", "https://ai-gateway.kilo.ai/api/v1")
-KILO_MODEL = os.environ.get("KILO_MODEL", "anthropic/claude-sonnet-4.5")
+KILO_MODEL = os.environ.get("KILO_MODEL", "deepseek/deepseek-v4-flash")
 
 
 @app.route("/api/chat", methods=["POST"])

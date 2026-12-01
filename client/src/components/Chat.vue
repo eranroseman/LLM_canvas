@@ -18,13 +18,15 @@
 
       <div class="mt-4">
         <h5>Response:</h5>
-        <p class="border rounded p-3 bg-light" style="white-space: pre-wrap">{{ reply }}</p>
+        <div class="border rounded p-3 bg-light" v-html="reply"></div>
       </div>
     </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 
 const reply = ref('')
 const inputText = ref('')
@@ -36,6 +38,7 @@ async function sendData() {
     body: JSON.stringify({ text: inputText.value })
   })
   const data = await res.json()
-  reply.value = data["message"]
+  // LLM output is untrusted HTML-capable text: sanitize after markdown render.
+  reply.value = DOMPurify.sanitize(marked.parse(data["message"]))
 }
 </script>
