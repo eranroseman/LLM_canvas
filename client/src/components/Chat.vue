@@ -18,7 +18,7 @@
 
       <div class="mt-4">
         <h5>Response:</h5>
-        <p class="border rounded p-3 bg-light">{{ reply }}</p>
+        <p class="border rounded p-3 bg-light" style="white-space: pre-wrap">{{ reply }}</p>
       </div>
     </div>
 </template>
@@ -36,6 +36,6 @@ async function sendData() {
     body: JSON.stringify({ text: inputText.value })
   })
   const data = await res.json()
-  reply.value = JSON.stringify(data["message"])
+  reply.value = data["message"]
 }
 </script>
