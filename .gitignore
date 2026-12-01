@@ -1,3 +1,7 @@
 
 # macOS Finder metadata
 .DS_Store
+
+# Dependencies and virtualenvs
+node_modules/
+server/venv/

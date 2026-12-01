@@ -17,11 +17,12 @@ This project contains a python server for contacting the Gemini API.
       `source venv/bin/activate` (#macOS / Linux) or  
       `venv\Scripts\activate` (# Windows)  
    c. Install packages: `pip install -r requirements.txt`
-7. Get a Kilo AI Gateway API key.
-8. Set the environment variable (macOS/Linux example):  
+7. Get a Kilo gateway API key, its OpenAI-compatible base URL, and a model id.
+8. Set these environment variables (macOS/Linux example):  
    `export KILO_API_KEY="your_actual_api_key_here"`  
-   Windows (PowerShell): `$env:KILO_API_KEY="your_actual_api_key_here"`  
-   Optional: set `KILO_BASE_URL` (default `https://ai-gateway.kilo.ai/api/v1`) and `KILO_MODEL` (default `anthropic/claude-sonnet-4.5`).
+   `export KILO_BASE_URL="your_kilo_base_url_here"`  
+   `export KILO_MODEL="your_model_id_here"`  
+   Windows (PowerShell): `$env:KILO_API_KEY="..."`, `$env:KILO_BASE_URL="..."`, `$env:KILO_MODEL="..."`
 9. Run the server: `python app.py`. This should start the server in `http://127.0.0.1:5001`
 
 ## Client setup
