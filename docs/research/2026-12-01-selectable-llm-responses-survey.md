@@ -1,45 +1,49 @@
 # Selectable LLM Responses: A Literature Review and Survey of Existing Solutions
 
-**Date:** 2026-12-01
+**Survey date:** 2026-12-01 · **Full-text revision:** 2026-12-03
+
 **Purpose:** background for designing a web tool that turns an LLM chat reply into a canvas the user can select from and ask follow-ups about.
 
 ## 1. Scope and method
 
-This review covers research and products that let a person select part of an LLM response (a table row, a list item, a phrase or a region) and ask a follow-up about that part only. It also draws out the implications for the planned stack: a Vue 3 + Bootstrap client that renders markdown with marked and DOMPurify (d3 is available), and a single-turn Flask server that calls an OpenAI-compatible chat API. The search covered seven angles: select-and-follow-up research systems; non-linear and branching chat; pen and sketch input; classic HCI, hypertext and IR foundations; shipped products; implementation building blocks; and a gap-fill pass that answered a critic's review of the first draft. Each candidate was checked against a primary source: the paper's PDF or HTML, the vendor's help pages or release notes, the project's source code or README, or official staff replies on the vendor's forum. The bibliographic fields and every technical claim were compared with that source, and a supporting quotation was recorded. Of the 163 candidate entries that reached verification, 143 were confirmed as written, 19 were confirmed after corrections (wrong venues, dates or titles, or claims that overstated the source), and 1 was marked unverifiable. Several angles found the same works, so merging duplicates leaves 147 distinct works, all cited below. Another 47 leads were dropped before verification, because no primary source could be opened, because they were never checked, or because they were off-topic. Appendix A lists them. Product descriptions reflect the sources as of 2026-12-01. Where a description rests on forum posts or user-filed issues, this is flagged.
+This review asks how someone reading an LLM reply can point to one table row, list item or phrase, ask about it, and keep their place. The running example is a table of visualization papers. A reader wants details about one paper, an explanation of a phrase, or a way to leave a paper out of later follow-ups. The client renders Markdown with Vue, marked and DOMPurify. The Flask server sends one user message per request. [Assignment and example](../lecture-21-assignment-3.md)
 
-The design requirements referred to throughout are:
-**DR1** mimic familiar chat interfaces such as ChatGPT;
-**DR2** let the user directly select part of the response, working like a drawing canvas;
-**DR3** provide defaults for common commands such as "provide more details about this item" and "this item is not relevant";
-**DR4** make the follow-up response match the selection;
-**DR5** keep the interaction minimal and not distracting.
+The December 1 search covered research prototypes, branching chat, pen input, HCI and information retrieval, products, and implementation tools. Of 163 candidate entries checked, the original review recorded 143 confirmations, 19 corrections and one unverified claim. After deduplication it listed 147 references. Appendix A records the 47 leads dropped before verification and the caveat on the Claude.ai user report [62]. Section 5 is a product snapshot dated December 1.
+
+The December 3 revision checked the 56 works supplied in `sources/`, counting each PDF and its Markdown extraction once. They correspond to references 1–6, 9–11, 13–17, 20–23, 26, 29, 31–34, 36, 38, 40, 42–43, 55, 101–109, 111–126 and 144. Section and figure numbers below refer to the copies reviewed. The design proposals draw on studies of editing, reading, programming and recommendation. Section 8 identifies what still needs testing on an ordinary chat reply.
+
+The assignment sets five design requirements.
+
+- **DR1** Keep the interface familiar to chat users.
+- **DR2** Let users select part of a reply as they would on a drawing canvas.
+- **DR3** Offer defaults for common commands, including “More details” and “Not relevant.”
+- **DR4** Make the follow-up response match the selection.
+- **DR5** Keep the interaction minimal so readers can concentrate on the reply.
 
 ## 2. Key takeaways for design
 
-- **Keep the chat as the main surface and add selection on top of it (DR1, DR2).** In a five-day field study of a chat-plus-canvas interface, chat stayed central, and some participants never used the canvas [7]. OpenAI removed its separate canvas from GPT-5.5 models in May 2026 [58]. "Select text, get a floating action, quote it into the composer" is now standard in ChatGPT [57], Claude.ai [62], Open WebUI [90] and LibreChat [91]. DirectGPT keeps one prompt box, which acts on the selection when there is one and on the whole response otherwise [1].
-- **Snap rough selections to a meaningful unit, and show what was captured (DR2).** Penquiry redraws a loose circle or underline so that it encloses the nearby text, which removed users' uncertainty about what they had referenced [6]. Sloppy Selection [125], Android Smart Text Selection [89] and Apple Data Detectors [120] also resolve imprecise input to units. In this stack, `closest('tr, li, p')` returns the row or item [129], and `Intl.Segmenter` returns sentences [134]. Native selection stays available for phrases.
-- **Offer two or three verbs plus free text (DR3).** The default sets converge: Explain/Examples/Trim [2], Define/Expand/Why plus one AI-suggested question [3], Prompt/Explain/Questions/Subtopics [4], and Ask/Explain [90]. In Qlarify's studies, participants in one study clicked the AI-suggested question most often (40.1%), but in the 275-user field deployment 88.2% of interactions used the static buttons [3]. Defaults narrow the "gulf of envisioning", users' difficulty in knowing what to ask and how [31]. The first level should stay small [110].
-- **Show the answer next to the selected item (DR4, DR5).** Code explanations anchored next to the code were rated significantly less distracting than a chat baseline [9]. Qlarify [3] and Graphologue [2] place answers at the source sentence or paragraph. ChatGPT users ask for answers "directly below or near the selected content" [56], and Nielsen Norman Group (NN/g) calls the scrolling chat window poor support for referring back to earlier output [48]. On the other side, answers that can appear anywhere remove the "single point of focus" [115], and anchoring raised mental demand in a controlled comparison [25]. A reasonable compromise is one collapsible anchored answer at a time, which the user can promote into the thread.
-- **Send one self-contained prompt per follow-up (DR4).** It should contain the original question, the full answer, the exact selection with its row or sentence and table header, the command, and a format rule. Spreading information across turns costs LLMs 39% on average, while one concatenated turn recovers about 95% [27]. DirectGPT marks the selection inside the full passage [1]. Graphologue and Textoshop ask for the original format [2][10], and lost formatting was a barrier to adoption in Componentization [12]. The provider API is stateless, so Flask must resend at least the previous reply [146].
-- **Make "not relevant" a change of state, not an appended "don't mention X" (DR3).** Negated instructions get worse as models scale [45] and fail most when the model most wants to mention the item [46]; avoiding a named entity is a known failure mode [47]. Non-experts write such instructions anyway [33]. Removing the item from the resent context fits Mutable Transcripts, which participants preferred on all five measures [30]. The effect also has to be visible: YouTube's "Not interested" prevented only about 11% of similar unwanted recommendations, and 39.3% of surveyed users felt the controls changed nothing [55]. A struck-through or collapsed stub with Undo keeps the action reversible [102][107][112].
-- **Trigger on demand, next to the selection, and make dismissal easy (DR5).** Toolbars that pop up automatically draw complaints [57][62], and Monica moved its toolbar behind a shortcut because it was "annoying" [72]. Shipped mitigations include a 3-character minimum [93], a hint that is off by default plus a keyboard trigger [71], and a faded toolbar with an opt-out [87]. Theory agrees [106][108], and Office Smart Tags, which marked every recognized item in advance, were deprecated [88].
-- **Show what context each follow-up used (DR4, DR5).** CanvasConvo users did not know "what the branch knows" [7]. A quoted chip such as "About row 3: ..." gives positive evidence of grounding [103]. LibreChat stages excerpts as removable chips [91], and Memory Sandbox makes context items toggleable [26].
-- **State the novelty claim narrowly.** Since 2024, ChatGPT has allowed row, column and cell selection in tables built from uploaded data files [60]. Elicit shows supporting quotes for a clicked paper-table cell [74], and item-level "Not interested" is standard in feeds [80]. No surveyed system does two things: snap selections to rows and items of markdown tables in *ordinary chat replies*, and carry "not relevant" into *later LLM turns*.
+- **Keep chat as the main surface (DR1, DR2).** Chat stayed central in CanvasConvo's five-day field study, and one participant reported never using the canvas. DirectGPT offers a practical precedent for a single composer whose scope changes with selection. ChatGPT, Open WebUI and LibreChat also let readers carry an excerpt into the composer. [7][1][57][90][91]
+- **Show exactly what a click or stroke selected (DR2).** Penquiry redraws a rough mark against the PDF text. Participants described the feedback as helpful, though the difference in ease-of-reference ratings between prototype versions was inconclusive. For the paper table, highlight the whole row when the reader clicks its row control, and preserve native text selection for a phrase within that row. A title in the composer lets the reader catch a wrong selection before asking. [6, §§6–7][125, §3.6][103]
+- **Offer short commands and a custom question (DR3).** In Qlarify's nine-person interview study, the three fixed questions together drew 59.9% of palette clicks and the generated question drew 40.1%. In the deployment with 275 users, the fixed questions accounted for 88.2% of expansions. Readers often used preselected terms, and one interviewee said the underlines made it easy to forget that any text was selectable. Offer “More details” on a row and “Explain” on a phrase, with custom text available for either. [3, §§5–7][4][31][110]
+- **Try a collapsible answer at the selection (DR4, DR5).** In Ivie, programmers answered more comprehension questions correctly with short explanations beside generated code and rated the experience less distracting. In AnchoredAI, writers revising essays reported greater control and higher mental demand. Those interfaces differed from chat in several ways. Test whether keeping one answer open under its row helps readers resume browsing, and offer a way to continue in the main thread. [9, §§5–6][25, §4][3][56][115]
+- **Preserve the structure that makes the selection intelligible (DR4).** Qlarify's error analysis found answers claiming information was missing when some of it appeared in a table. The authors identified flattening tables into text as a likely cause. Send column labels with a selected row, and the containing sentence with a phrase. DirectGPT and Textoshop vary the context with the operation. How often a full reply helps beyond the labelled row is an empirical question. [3, §8][1, §3.3][10, §3.6]
+- **Give “Not relevant” an observable effect on later requests (DR3).** Memory Sandbox grays out a hidden memory object and omits it from the agent's context. Mutable Transcripts can prune a detour from history. Apply that idea to a single paper, leave a visible stub with Undo, and say which item will be excluded. Mozilla's YouTube study illustrates why scope matters. “Not interested” prevented about 11% of similar unwanted recommendations relative to the control group. [26, §2.2][30, §4.2][55, pp. 20–23][102][107]
+- **Keep the controls easy to invoke and dismiss (DR5).** A selection can also mean “copy this.” LibreChat lets the reader remove a quoted excerpt before sending, VS Code offers a keyboard trigger, and the Office Mini Toolbar fades until approached. Try an explicit action beside the selected text and measure accidental activation during copying. [91][71][87][106][108]
 
 ## 3. Design-space taxonomy
 
-Each row below is an option observed in at least one source.
+The tables distinguish six decisions. For example, the reader can select one phrase, the model can receive its containing sentence, and the answer can appear under the paragraph. Those are independent choices.
 
 ### (a) Selection target granularity
 
 | Option | Exemplars | Note |
 |---|---|---|
 | Character or word span | ChatGPT [57], InkSync [5]; TreeChat snaps to words [95] | Needed for "what does this phrase mean". |
-| Sentence | Fang et al. [21]; Graphologue sends the containing sentence [2] | Snap with `Intl.Segmenter` [134]. |
-| Suggested entity or term | Qlarify [3], ScholarPhi [14], Paper Plain [13] | 77.5% (interviews) and 80.4% (field) of Qlarify expansions started from suggested entities [3]. |
+| Sentence | Fang et al.’s sentence tagging [21] | Snap with `Intl.Segmenter` [134]. |
+| Entity or term | Qlarify’s suggested terms [3], Graphologue’s diagram nodes [2], ScholarPhi [14], Paper Plain [13], Android Smart Text Selection [89] | 77.5% (interviews) and 80.4% (field) of Qlarify expansions started from suggested entities [3]. |
 | Block (paragraph, list item) | Selenite [15], Componentization [12]; paragraph resolution recommended [54] | `<p>`, `<li>` from marked. |
-| Table cell, row or column | ChatGPT Data Analysis [60], Elicit [74]; Cycle Tap Select steps cell, row, column, table [125]; user requests [56] | The motivating scenario. |
-| Several objects or a region | DirectGPT Ctrl-click [1], ChatGPT browser box [61], tldraw marquee [99], LibreChat multi-quote [91] | A native Selection holds one range only [128]. |
+| Table cell, row or column | ChatGPT Data Analysis [60], Elicit [74]; Cycle Tap Select cycles through overlapping groups [125, §3.6]; user requests [56] | The motivating scenario. |
+| Several objects or a region | DirectGPT Ctrl-click [1], ChatGPT browser box [61], tldraw marquee [99], LibreChat multi-quote [91] | Store each captured span separately for portable multi-selection [128]. |
 | Whole message | ChatGPT branch [58], CanvasConvo [7], LibreChat Fork [92] | Too coarse for DR2. |
 
 ### (b) Selection gesture and modality
@@ -49,7 +53,7 @@ Each row below is an option observed in at least one source.
 | Native text drag | Almost every chat UI [57][62][90][91][93] | Familiar; must not block copying. |
 | Click or hover on a unit | Selenite [15], Heptabase [73], Claude Science element click [63] | Cheap when the unit, such as a row, is obvious. |
 | Explicit selection mode | Gemini "Select & ask" [65], Image Wand [86], Circle to Search [81] | Thinkink users could not tell when ink was being interpreted [37]. |
-| Freehand stroke | Penquiry [6], Goodnotes [83], OneNote [82], Word [84], Apple Scribble [85] | Users agree only on circling and on a line through or under text [40]. |
+| Freehand stroke | Penquiry [6], Goodnotes [83], OneNote [82], Word [84], Apple Scribble [85] | Readers used circles and straight swipes to designate text [40]. |
 | Keyboard | VS Code [71], Readwise [78], Monica [72] | Also an accessibility path. |
 | Drag onto the prompt | DirectGPT drag onto "this" [1] | Deixis, as in Put-That-There [104]. |
 
@@ -58,11 +62,11 @@ Each row below is an option observed in at least one source.
 | Option | Exemplars | Note |
 |---|---|---|
 | Preset buttons at the selection | Open WebUI [90], CanvasConvo [7], InkSync [5], Office Mini Toolbar [87], Notion [70] | The dominant pattern. |
-| Presets plus suggested questions | Qlarify [3], Penquiry [6], Kindle [79], ChatGPT Data Analysis [60] | Suggestions cost an extra call. |
+| Presets plus suggested questions | Qlarify [3], Penquiry [6], Kindle [79], ChatGPT Data Analysis [60] | Qlarify changed the palette between studies [3, §7]. |
 | Menu depends on what is selected | Readwise [78], Mistral [68], Data Detectors [120], Smart Tags [88] | Row: "More details"; sentence: "Explain". |
 | Free text only | ChatGPT [57], Claude.ai [62], LibreChat [91] | The baseline. |
-| Saved prompts become buttons | DirectGPT [1], ABScribe [11], AI-Instruments [22] | Nice to have. |
-| Gesture as command | Word strike-through [84], Scribble scratch-out [85], marking menus [122], Scriboli [123], Code Shaping [36], AnnotateGPT [38] | Command gestures showed low agreement [40]. |
+| Reuse a prompt as a button or tool | DirectGPT [1], ABScribe [11], AI-Instruments [22] | Nice to have. |
+| Gesture as command | Word strike-through [84], Scribble scratch-out [85], marking menus [122], Scriboli [123], Code Shaping [36], AnnotateGPT [38] | A straight line can select text. Inferring a command from its shape can misread the user [38][40]. |
 | Preview of the command | Sensecape [4], CanvasConvo [7], feedforward [18][109] | A tooltip showing the prompt is cheap. |
 
 ### (d) Where the follow-up appears
@@ -70,7 +74,7 @@ Each row below is an option observed in at least one source.
 | Option | Exemplars | Trade-off |
 |---|---|---|
 | New turn at the bottom | ChatGPT [57], Claude.ai [62], LibreChat [91], Open WebUI [90], NotebookLM [77] | Familiar; pulls the user away from the passage. |
-| Inline expansion under the anchor | Qlarify [3], Graphologue [2], cc-stretch [100], Fluid Documents [111] | Keeps the user's place; can scatter attention [115]. |
+| Expansion at the sentence or paragraph | Qlarify [3], Graphologue [2], cc-stretch [100], Fluid Documents [111] | Keeps the user's place; can scatter attention [115]. |
 | Margin note or popover | Penquiry [6], Ivie [9], AnchoredAI [25], Paper Plain [13], ScholarPhi [14] | Needs width. |
 | Side thread or lane | InkSync [5], TreeChat [95], Tangent [96], Claude Science [63], Readwise [78], Goodnotes [83] | Keeps the main thread clean. |
 | Separate branch | ChatGPT [58], LibreChat [92], ContextBranch [28] | High disruption. |
@@ -81,13 +85,13 @@ Each row below is an option observed in at least one source.
 
 | Option | Exemplars | Note |
 |---|---|---|
-| Selection only | Canvas Chat [94], Tangent [96], Textoshop [10] | Too little for "what does this mean". |
-| Selection as blockquote plus history | Open WebUI [90], LibreChat [91], ChatGPT [57] | No structural context. |
-| Selection plus nearby context | InkSync [5], Graphologue [2], Image Wand [86], Shape of AI "Inpainting" [53] | |
-| Full response with the selection marked | DirectGPT [1]; numbered marks in Set-of-Mark [41] | The strongest DR4 recipe. |
-| Structural neighbourhood | Thinkink [37], Mindalogue [24], TreeChat [95], ChatGPT browser metadata [61], degree of interest [113] | For a row: header, row, table. |
+| Selection only | Canvas Chat [94], Tangent [96], some Textoshop tools [10] | A phrase may need its containing sentence. |
+| Quote staged in the composer | Open WebUI [90], LibreChat [91], ChatGPT [57] | The reader can inspect the excerpt. The UI alone does not establish which surrounding text reaches the model. |
+| Selection plus nearby context | InkSync [5], Textoshop relocation [10], Image Wand [86], Shape of AI “Inpainting” [53] | Use destination context when moving text. |
+| Full passage with an explicit target | DirectGPT [1], Graphologue [2] | Pass the tagged referent or identify its containing sentence and entity. |
+| Structural neighbourhood | Thinkink [37], Mindalogue [24], TreeChat [95], ChatGPT browser metadata [61] | Pair the cells of a row with their column labels. |
 | Quote with prefix and suffix | W3C TextQuoteSelector [127] | Tells repeated text apart. |
-| Retrieval over a source | Qlarify [3], Readwise [78] | Unneeded here. |
+| Retrieval over a source | Qlarify [3], Readwise [78] | Needed when the supporting detail is only in the underlying document. |
 | Screenshot with marks | tldraw [99], Code Shaping [36], red circle [42], ViP-LLaVA [43], GPT-4V [44] | Unneeded: the reply is text. |
 | Source, quote and note | Claude Science [63] | A clean payload shape. |
 
@@ -95,12 +99,12 @@ Each row below is an option observed in at least one source.
 
 | Option | Exemplars | Note |
 |---|---|---|
-| Remove from view | Graphologue Trim [2], big-AGI Cut [93] | Needs undo. |
+| Remove from the current output | Graphologue Trim [2], Componentization [12], big-AGI Cut [93] | Correct a diagram or recompose the visible artifact. |
 | Strike through | big-AGI Strike [93], Word ink deletion [84] | Visible, familiar. |
-| Collapse to a stub | Graphologue [2], LiquidText [112], fisheye views [113] | Reversible. |
-| Exclude from context | Componentization [12], Memory Sandbox [26], Mutable Transcripts [30] | Affects later turns. |
-| Relevance filtering or checkboxes | Knowledge Navigator [23], ExploreLLM [29] | |
-| Two scopes of dismissal | YouTube [80], measured as weak [55] | "This row" versus "rows like this". |
+| Collapse detail | Graphologue [2], LiquidText [112] | Collapsing a branch or passage changes what is displayed. |
+| Exclude from later model input | Memory Sandbox [26], Mutable Transcripts [30] | Hide a memory object or prune a transcript. |
+| Filter or include items | Knowledge Navigator [23], ExploreLLM [29] | The former has the model judge cluster relevance. The latter carries the user’s checked options into later prompts. |
+| Item or source-level feedback | YouTube [80], Mozilla’s evaluation [55] | A reader who dismisses one paper may still want other papers on that topic. |
 | Reformulate the next query | Rocchio feedback [116], critiquing [117] | The classic theory. |
 | Silent context update | MCP Apps `ui/update-model-context` versus `ui/message` [147] | "Not relevant" updates context; "More details" asks. |
 
@@ -110,50 +114,62 @@ Each row below is an option observed in at least one source.
 
 | Work | What it does and how | Relevance |
 |---|---|---|
-| DirectGPT, CHI 2024 [1] | A layer over ChatGPT. Users click or Ctrl-click words, passages, code or SVG elements, and the prompt applies to "N selected elements". Only the selection is regenerated; the model sees the full passage with the selection as `<blank>` or inside ID-tagged delimiters. Selected objects pulse while waiting. Users made 84% of prompts by direct manipulation and edited about 50% faster than in ChatGPT. | Closest precedent for DR1 to DR4; it edits, whereas this project asks. |
-| Textoshop, CHI 2025 [10] | Drawing tools applied to text ("words as pixels"). It sends only the selection, reformats the output to match, and animates the changes. | The canvas metaphor (DR2). |
-| ABScribe, CHI 2024 [11] | Selected text holds variations, previewed on hover; typed instructions become reusable buttons. Twelve writers reported lower workload. | User-grown defaults (DR3). |
-| InkSync, UIST 2024 [5] | A pop-up on the selection: Comment opens a side conversation focused on the span and nearby context; Brainstorm lists 3 to 5 paraphrases; new facts can be verified. | A prompt recipe (DR4). |
-| Wordcraft, EACL 2021 workshop [8] | Offers "elaborate" and "rewrite" only while text is selected. | An early "more detail" default. |
-| In-Place Feedback, EMNLP 2026 [16] | Users edit a wrong span in the previous response, and the dependent text is regenerated. It beat multi-turn feedback on five benchmarks; 15 users preferred it, and a mixed mode scored highest. | Anchored feedback beats re-describing; keep the chat box. |
-| Componentization, arXiv 2025 [12] | Splits a response into components to edit, toggle or regenerate. In a small study (n=4), lost formatting and the "Edit"/"Regenerate" labels confused users. | Keep the rendered DOM; name commands by intent. |
-| AI-Instruments, CHI 2025 [22] | Treats prompts as reusable instruments applied to image regions. | Commands as tools. |
-| Interaction-Augmented Instruction, CHI 2026 [20] | A model built from 66 interfaces, including "Referenced Artifact as Part of Instruction". | Positions the project. |
+| DirectGPT, CHI 2024 [1] | Users select text, code or SVG elements before typing a command, or drag an object into a prompt to refer to it. For a local text edit, the model receives the passage with a blank, the selected text and the instruction. The client inserts the returned replacement at the blank. Twelve participants completed editing tasks about 50% faster than with ChatGPT and used direct manipulation for 84% of their DirectGPT prompts (§§3.3, 4.5 and Appendix A.1). | The client can use the same selection to place a follow-up beside its source. The timing result applies to editing. |
+| Textoshop, CHI 2025 [10] | Selection tools send the chosen text and match the formatting when reinserting the result. Moving a passage also uses sentences around its destination. Expanding previously shortened text draws on its earlier wording (§§3.6.2–3). | The action determines which surrounding text helps. |
+| ABScribe, CHI 2024 [11] | Writers store alternatives on a span, hover to preview each in its surrounding passage and reuse instructions as buttons. Twelve writers reported lower workload than with the baseline editor and chat workflow. | A saved command can be applied to a fresh selection. |
+| InkSync, UIST 2024 [5] | Comment opens a side conversation on a marked span and directs edits toward that span and its surroundings. Brainstorm offers 3–5 paraphrases. For edits that introduce information, Verify suggests search queries and the writer assesses the evidence (§§4.2–4.3). | An anchored question can keep its own history. A claim introduced by the answer still needs a source. |
+| Wordcraft, EACL 2021 workshop [8] | Offers “elaborate” and “rewrite” while text is selected. | An early “more detail” default. |
+| In-Place Feedback, EMNLP 2026 [16] | An expert corrects a span and prunes downstream text that depends on it. The model continues from the corrected state. This improved accuracy over conversational feedback on five reasoning benchmarks. In a separate summary-editing study, 15 paper authors rated the mixed chat and in-place workflow highest on all five measures (§§3–6). | A local correction can change the input to the next generation. |
+| Componentization, arXiv 2025 [12] | Splits a response into components to edit, toggle or regenerate. In a small study (n=4), lost formatting and the “Edit” and “Regenerate” labels confused users. | Keep the rendered structure and name commands by intent. |
+| AI-Instruments, CHI 2025 [22] | Four image-generation prototypes embody prompts in reusable tools. For example, a brush can pick up a style from one image and apply it to a region on another. Twelve participants tried the prototypes. | A precedent for reusing a command with a different target. |
+| Interaction-Augmented Instruction, CHI 2026 [20] | The authors analyzed 66 interfaces. Their “referenced artifact as part of instruction” category includes DirectGPT, where the prompt carries content taken from the selected object. | Describes what the model receives when the user points to an answer. |
 
 ### 4.2 Reading, explaining and expanding a selected part
 
 | Work | What it does and how | Relevance |
 |---|---|---|
-| Qlarify, UIST 2024 [3] | Readers brush a span or click an AI-underlined entity in an abstract. A palette offers Define, Expand, Why and one editable suggested question. The answer (at most three sentences) is an indented block under the sentence, tagged with its question, fading from blue to gray, and collapsible. Studies: N=9, 275 and 12; users asked 15.0 versus 9.6 questions with a QA baseline. | The strongest single template for DR3 to DR5. |
-| Graphologue, UIST 2023 [2] | A node menu offers Explain, Examples, Trim and collapse, and the answer is appended to the paragraph. The prompt passes the sentence, the entity and the full response, caps the length, and keeps the format. In the formative study (N=10), one participant wanted to highlight a line and ask "what does this line mean?" | Motivation and a prompt template. |
-| Sensecape, UIST 2023 [4] | An expand bar (Prompt, Explain, Questions, Subtopics); hovering a button previews its prompt. | Transparent defaults. |
-| Ivie, CHI 2024 [9] | Explanations anchored beside generated code: comprehension was 90.2% versus 65.0% with chat, workload was lower, and Ivie was rated less distracting. | Evidence for in-situ answers. |
-| Paper Plain, TOCHI 2023 [13] | On-demand gists placed as close to the text as possible without covering it. | Adjacent, on demand. |
-| ScholarPhi, CHI 2021 [14] | Shows the definition that applies at the clicked position. | Context depends on position. |
-| Selenite, CHI 2024 [15] | A hover button on each paragraph asks for finer analysis. | Hover as an alternative to dragging. |
-| Fang et al., IUI 2026 [21] | Users tag a sentence Goal, Novelty, Method or Result, and agents answer only on click. Forty-six researchers improved their critical-thinking scores over two weeks. | Domain labels for a paper table. |
-| Chen et al., CHI EA 2026 [17] | Learners proposed brief on-demand explanations of highlighted terms. | Evidence of demand. |
-| Knowledge Navigator, Findings of EMNLP 2024 [23] | Clusters papers into topics, filters irrelevant ones, and expands subtopics. | "Drill into this"; filtering. |
+| Qlarify, UIST 2024 [3] | Readers select a span or suggested term in an abstract. Retrieved passages support a collapsible answer of up to three sentences with a link back to the paper. The initial palette offered Define, Expand, Why and a suggested question. For the comparative study the authors dropped Why and made the suggestion editable. Twelve readers then asked 15.0 questions on average with Qlarify versus 9.6 with the QA baseline (p=.02, §§4–7). | Combines a small menu, free text and source evidence. The outcome measured exploration across papers. |
+| Graphologue, UIST 2023 [2] | Explain and Examples act on a diagram node and append text to its source paragraph. The prompts identify the entity and its containing sentence, retain the earlier response, and require consistent entity and relationship annotations. Collapse hides leaf nodes. Trim corrects extraction errors by removing a node and its relationships (§7.3 and Appendix A.5–6). | Gives a precise way to reference “this.” Using a collapsed branch as a preference for future generation appears as a proposal in §10.2. |
+| Sensecape, UIST 2023 [4] | The expand bar offers Prompt, Explain, Questions and Subtopics for a selected node. Hovering over Explain shows its prompt before the user commits (Fig. 5). | Users can inspect what a preset will ask. |
+| Ivie, CHI 2024 [9] | Ivie places short explanations of generated code beside blocks or beneath expressions. In a comparison with a chat assistant, 32 programmers answered 90.2% versus 65.0% of code-comprehension questions correctly. Median distraction ratings were 1 versus 3 on a seven-point scale (§§5–6). | Supports testing short anchored explanations. Ivie also changed when explanations appeared and how much text readers saw. |
+| Paper Plain, TOCHI 2023 [13] | Readers summon plain-language gists beside medical papers. In a study of 24 readers, access to the interface made reading feel easier. The study detected no difference in comprehension-question accuracy (§§6–7). | Measure perceived ease and answer accuracy separately. |
+| ScholarPhi, CHI 2021 [14] | Clicking a term or symbol reveals a definition with a link to its source. When several definitions exist, ScholarPhi shows the most recent one preceding the selected occurrence. | Two identical strings can call for different answers depending on their position. |
+| Selenite, CHI 2024 [15] | Hovering over a paragraph reveals Analyze. Clicking it identifies the sentences or phrases associated with comparison criteria and sentiments (Fig. 4). | A whole paragraph can be selected while the answer points to finer evidence. |
+| Fang et al., IUI 2026 [21] | Readers tag a sentence as Goal, Novelty, Method or Result. Clicking a card requests an agent’s perspective. In a two-week study of 46 students, total critical-thinking scores rose significantly in the single-agent and multi-agent groups. The no-agent group showed no significant change in total score (§§5–6). | A domain label can express what the reader wants to examine. |
+| Chen et al., CHI EA 2026 [17] | Eight learners tried a scratch-off reveal for parts of a tutor’s answer while studying mathematical proofs. In a subsequent design exercise, participants proposed highlighting terms to reveal short explanations on demand (§§3–4). | Evidence of interest in term-level explanations comes from the design exercise. |
+| Knowledge Navigator, Findings of EMNLP 2024 [23] | An LLM checks cluster relevance. The thematic organizer gives each candidate subtopic a numeric ID and asks the model to group those IDs under headings (§§3.3–3.4). | An ID can retain a paper’s identity while the displayed grouping changes. |
 
 ### 4.3 Non-linear chat, context and history
 
-**CanvasConvo** [7] paired chat with a branching canvas. In a five-day field study (N=24, 165 conversations, 79 branches), chat stayed central, view switching confused some users, and branch context was opaque. Its selection toolbar (shorten, expand, rephrase, summarize, critique, with a preview to confirm) shows that such a toolbar fits inside a transcript. **Mindalogue** [24] (arXiv preprint; CHI acceptance unconfirmed) passes the parent node as context and avoids duplicate nodes. In **ExploreLLM** [29], checked options shape later answers. **AnchoredAI** [25] is the only controlled comparison found of anchored versus chat follow-up (N=22). Anchoring raised users' sense of control (4.1 versus 3.5) but also mental demand (80.7 versus 51.8), and chat users pasted 199.1 versus 35.2 words per paste. **Memory Sandbox** [26] makes context visible and toggleable. **ContextBranch** [28] isolates tangents and cut context by 58.1% in simulation. The 39% multi-turn drop [27] motivates self-contained prompts. In **Mutable Transcripts** [30], 17 users preferred editable history, but they worried about losing original text, which argues for undo.
+CanvasConvo's five-day field study recorded 165 conversations and 79 branches from 24 people. Chat stayed central, and some participants had trouble knowing what context a branch inherited. Its selection toolbar let people preview an operation such as expanding or rephrasing text. Mindalogue makes the relationship explicit in its prompt by passing the selected node and its parent as background. ContextBranch isolated exploratory programming tangents and reduced mean context size from 31 to 13 messages across 30 simulated scenarios. In a separate simulation over six generation tasks, providing the requirements across turns reduced scores by 39% on average relative to a fully specified instruction. Concatenating the fragments into one turn reached 95.1% of that baseline. How much of an existing reply a row-level follow-up needs remains an empirical question. [7][24][27][28]
+
+Two prototypes show how a choice can persist. ExploreLLM includes all checked options in subsequent prompts as positive preferences. Its qualitative comparison with ChatGPT involved eight people doing planning tasks. Memory Sandbox lets users hide and restore individual memory objects. Hidden objects stay visible in gray while the agent receives the active context. The authors presented this as a design probe and left user evaluation to future work. Mutable Transcripts provides complementary evidence for reversibility. Its 17 participants rated editable history more favorably, and several wanted access to overwritten text. [29, §3.1.4 and Fig. 4][26, §§2.2–2.3][30]
+
+In AnchoredAI's controlled essay-revision study (N=22), writers rated both control (4.1 versus 3.5) and mental demand (80.7 versus 51.8) higher with anchored feedback than with chat. For locally framed revisions, the mean paste was 35.2 words with anchored feedback and 199.1 with chat. The result concerns how writers revise a document. The cost of placing a read-only explanation beside a chat selection needs its own comparison. [25, §4.4]
 
 ### 4.4 Pen, sketch and visual prompting
 
-**Penquiry** [6] (UIST 2026) snaps a pen circle or underline to the text and suggests four questions. It puts the answer in a margin note linked to the mark by a dotted arrow, with follow-ups as tabs inside it; two studies (N=16 each) found it reduced the overhead of asking. **Code Shaping** [36] (CHI 2025, N=18) found that participants used arrows inconsistently, so it added explicit command brushes and showed its interpretation before editing. **Thinkink** [37] showed that an unclear mode confuses users. **AnnotateGPT** [38] asks the user to confirm the inferred purpose of each mark, and **Inkitiate** [39] reuses earlier results as context. Elicitation found agreement for selecting by circling or by a straight line, and low agreement for commands [40]. Models can resolve "this" from numbered marks [41], a red circle [42], free-form markers [43] or drawn pointers [44]. This supports enclosure as a gesture, but because these replies are already text, screenshots are unnecessary.
+After a six-person formative study, Penquiry's first comparative study tested pen-based PDF questioning with a conventional document-and-chat workflow (N=16). A fresh group of 16 then compared two pen versions. The second version snapped circles and underlines to nearby PDF characters, displayed the highest-ranked of four suggested questions and let the reader choose another or write their own. Readers described being able to see which text the system had recognized. The difference between versions in rated ease of referencing a target did not reach significance. Readers could move an answer note while a dotted arrow preserved its link to the mark, then ask follow-ups inside the note. [6, §§5–7]
+
+The same stroke can convey a target or an action. In a gesture elicitation study with 21 people, circles and straight swipes through or under handwriting were common ways to select it. Agreement was lower for hiding, deleting, copying and searching. In Code Shaping's three design stages with 18 programmers, arrows could indicate a target, a parameter or an operation. Later versions added named brushes and a preview of how the system interpreted a sketch. AnnotateGPT let 12 novice teachers tap an existing annotation, choose an inferred purpose or type one, then propagate feedback across an essay. Teachers supplied their own purpose for 24 of 48 terse marks and accepted an inferred purpose for all 17 explicit annotations. These results favor showing the captured row and letting the reader decide what to do with it. [40, §§4.1 and 6][36, Fig. 5][38, §§3.5.2 and 5.5]
+
+Thinkink reports confusion over when the system interprets ink, and Inkitiate reuses earlier results as context. Visual prompting offers a route when the source is an image. Set-of-Mark uses numbered marks, red circles steered CLIP's matching of captions to candidate image regions, ViP-LLaVA was trained on images overlaid with marks such as arrows and scribbles, and GPT-4V demonstrations used drawn pointers. For a rendered markdown row, the browser can identify the cells under a mark and show their text before sending the request. [37][39][41][42][43][44][129][131]
 
 ### 4.5 Prompting difficulty and its failure modes
 
-Users struggle to know what to ask and how; suggested prompts help [31], and ready-made prompts "rarely suit one's context precisely" [32], which is exactly what a selection supplies. Non-experts write "Do not do X" although "Do Y" works better [33]. Prompt Middleware separates static, template and free-form prompts behind UI controls [19], which maps onto a Flask dictionary of templates. Min and Xia argue for feedforward in generative AI [18]. On negation, failures rise with scale [45], reach 44% under high semantic pressure versus about 5% under low pressure [46], and can only be fixed by training [47].
+Subramonyam et al. distinguish uncertainty about the task, how to express it and what result to expect. Their analysis of interface patterns proposes showing possible prompts. Tankelevitch et al. point out that readers still need to adapt a ready-made prompt to their context. A visible selection supplies a referent for a preset such as “Explain,” while free text lets the reader specify what they want to know. Prompt Middleware describes how static, templated and free-form prompts can sit behind UI controls. Min and Xia propose previewing the effect of an action before the user invokes it. [31, §5][32, n. 6][19][18]
+
+In a ten-person chatbot-design study, participants often wrote prohibitions. Interviewers observed several cases in which specifying the desired behavior worked better. Separate benchmarks found that performance on negated tasks declined with scale in the model families tested, that one model violated forbidden-word instructions more often when the word was already likely (44% versus 5%), and that fine-tuning improved entity avoidance on a curated test set. For this project, omitting a dismissed row from future input gives “Not relevant” an effect the interface can show and undo. A model may still generate similar content independently. [33, §4.3.3][45][46][47][26]
 
 ### 4.6 Generated interfaces as an alternative
 
-A model can generate a whole interface for each answer instead of markdown. Raters strongly preferred such interfaces when speed was ignored, but generation can take "a minute or more" [35]. Jelly generates a data model that users reshape directly [34]. Both support treating rows as objects with stable IDs, but not generating widgets here: the latency, unpredictable layout (against DR1) and model-chosen actions are poor trade-offs for this project.
+Jelly generates a task-specific model of entities, attributes and relationships. A user can edit a field or ask for a change, and Jelly maps the updated model to an interface. Its eight-person study illustrates why the distinction matters for tables. One participant asked for separate rows grouping activities by type. Jelly added a “type” attribute to each activity and repeating the request left the grouping unchanged. For an already-rendered table, binding “More details” to the row the reader selected gives the application a way to preserve the intended grouping. In a separate evaluation, Google's raters preferred generated interfaces to standard LLM outputs when generation speed was excluded. Google reports that its implementation could take a minute or more to produce a result. [34, §8 and p. 12][35]
 
 ### 4.7 Practitioner evidence
 
-NN/g saw users copy parts of earlier answers into new prompts ("apple picking") and called for selecting parts "by pointing" [48]. It also names "exploring" a mentioned concept as a common conversation type [49] and recommends GUI controls inside chat [50]. Pattern libraries call for scoped one-click actions [51], a balance of zoom-in and zoom-out follow-ups [52], edits anchored in surrounding context and added alongside the original [53], and paragraph-level selection [54]. ChatGPT users have requested anchored sub-chats, including for "tables and individual cells" [56].
+NN/g observed users copying portions of earlier answers into new prompts, which it calls “apple picking.” It identified exploring a concept from an earlier answer as a conversation type and proposed letting users point to the item of interest. Pattern libraries describe scoped one-click actions, both broader and more specific follow-ups, edits grounded in surrounding text, and selection at paragraph granularity. A ChatGPT forum request specifically asks for anchored sub-chats on tables and individual cells. [48][49][50][51][52][53][54][56]
+
+Mozilla's YouTube study distinguishes a user's expectation from a control's measured effect. Of 2,161 survey responses describing use of controls, 850 (39.3%) reported no perceived change. In a separate experiment, “Not interested” reduced the rate of recommendations judged similar to previously rejected videos by about 11% relative to the no-feedback control. The distinction applies to the proposed “Not relevant” label. Users can verify that a row was excluded from the next request if they can see which rows remain active. Preventing all future mentions of a topic would be a different promise. [55, pp. 14, 20–23]
 
 ## 5. Existing products and open-source tools
 
@@ -202,21 +218,25 @@ This table reflects each product as described in its sources as of 2026-12-01.
 | Loom (OSS) [98] | Tree node | Generate children | Siblings | Alternatives, not follow-ups. |
 | cc-stretch (OSS) [100] | Phrases marked by the model | Click to expand | In place | StretchText revival. |
 
-Two trends pull in opposite directions. In 2026 the products moved answers into the main thread [58][90], while their users asked to stay in place [56][57]. Comprehension verbs appear only in Open WebUI, Notion and Claude Science [90][70][63]; editors mostly ship transformation presets [59][65][75].
+The destination of a follow-up varies even among products with similar selection gestures. Open WebUI prefills the composer, Readwise opens a sidebar, and a ChatGPT forum request asks for an answer near the selected content. Open WebUI and Notion both offer an explicit Explain command. Document editors also offer actions that change the selected text in place. [90][78][56][70][59][65][75]
 
 ## 6. Foundations from classic HCI, hypertext and IR
 
-Hutchins, Hollan and Norman contrast a "conversation" with an intermediary against a "model world" acted on directly [101]. A selectable reply adds a model world to a conversation. Shneiderman's direct-manipulation principles map onto the requirements: keep the object visible, use labelled buttons, and make every action reversible. This 1983 paper popularized the term, which came from his 1982 keynote [102]. Instruments should sit close to their object [108]. Pointing makes reference cheap, and "referential installments" (fix the referent, then comment) match select-then-command [103]. Put-That-There used pointing to resolve "that" [104].
+**Establishing what “this” refers to.** Hutchins, Hollan and Norman distinguish the effort of expressing an intention from the effort of interpreting what the system did [101, §§2–3]. Selecting a visible row can save the user a description. Highlighting the captured cells lets the user check the result. Shneiderman’s direct-manipulation principles connect immediate feedback with incremental, reversible actions [102]. Clark and Brennan describe people establishing a referent before commenting on it [103, “Grounding References”]. Bolt demonstrated a computational counterpart when pointing identified the object named by “that” and the destination named by “there” [104]. A quoted selection in the composer applies these ideas to a chat reply.
 
-In information-seeking terms, the paper table is an overview, "more details" is details-on-demand, and "not relevant" is a filter [105]. Needs shift with each item read (berrypicking), so flagging items should be easy [119]. Scatter/Gather operates on a user-selected subset [118], and degree of interest guides how much context to send [113]. Relevance feedback moves the next query away from nonrelevant items [116], and critiquing recommenders mix suggested critiques with critiques the user writes [117].
+**Recognizing a target and offering an action.** Apple Data Detectors parsed an intentionally broad text selection for structures such as dates and addresses, then offered actions specific to each type [120, pp. 98–99]. LiveDoc analyzed documents ahead of time and revealed the recognized structures while the user held a function key [121, p. 55]. This separates when the system detects a target from when it draws attention to it. Beaudouin-Lafon describes the distance between a control and its object as one dimension of indirection [108, “Degree of indirection”]. Horvitz emphasizes the cost of interrupting users and the ease of invoking or dismissing assistance [106]. Progressive disclosure and Office’s fading Mini Toolbar offer precedents for a small initial menu [110][87]. A label that says what a command will do provides feedforward [109]. Once the user acts, Amershi et al.’s guidelines call for showing the consequences of their feedback [107, guidelines 15–16].
 
-Hypertext offers in-place alternatives to new turns: StretchText [100], Fluid Documents [111], and LiquidText's collapse into thin lines [112]. Readers' marks are "loose designators" that only sometimes follow textual structure [114]. Threaded chat cut turns but lost a "single point of focus" [115]. Guidance on proactivity says to make invocation and termination cheap [106], support dismissal and granular feedback [107], show outcomes before acting [109], and disclose progressively [110]. The Office Mini Toolbar appeared faded and could be turned off [87]. Data Detectors offered actions on demand [120], whereas LiveDoc highlighted structures in advance [121]. For pen input, marking menus serve novices and experts with one gesture [122], Scriboli's "Handle" was the preferred select-then-command delimiter [123], InkSeine anchored queries to ink [124], Sloppy Selection snaps fast strokes to units [125], and a Microsoft patent anchors strokes to words, lines and paragraphs [126].
+**Deciding where detail belongs.** StretchText, Fluid Documents and LiquidText let readers change how much detail occupies the page [100][111][112]. In the six-reader study summarized by Chang et al., readers kept glosses open for shorter intervals when they appeared near their anchors. Preferences varied [111, “Evaluation”]. LiquidText collapsed intervening passages so readers could compare distant excerpts in one view [112]. In a separate group hiring task, Threaded Chat users took fewer turns than plain-chat users, with similar task scores, but reported difficulty spotting new turns across the tree [115, “Task Performance” and “Participant Comments”]. An inline answer that can be closed or revisited is a design hypothesis for a single-reader chat.
+
+**Giving dismissal a scope.** Shneiderman distinguishes filtering items from requesting details about an item [105]. Bates describes how the search goal itself can evolve as a reader gathers information [119]. Scatter/Gather lets the reader select clusters from the results for further browsing [118]. In relevance feedback, judgments about documents change term weights in the next query [116]. Chen and Pu describe recommenders that combine suggested critiques with criteria users supply themselves [117]. These precedents motivate a distinction between hiding one row and asking for fewer results with a particular attribute. Furnas’s degree-of-interest model uses importance and distance from a focus to choose what to display [113, eqs. 1–2]. Applying it to the text sent with a row is a separate design hypothesis.
+
+**Interpreting a pen mark.** Marshall observed that readers’ marks can designate a passage without a precise boundary [114]. Sloppy Selection uses stroke speed and curvature to decide where a lasso can snap to whole groups and where to honor the exact path. Cycle Tap Select lets the user cycle through groups that share an object, such as a row and a column containing the same cell [125, §§3.5–3.6]. Marking menus let users reveal the commands or invoke a familiar one by direction [122]. In Scriboli’s 15-person comparison, the Handle delimiter received the most first-place rankings (7 of 15), while completion times for Handle, Button and Pigtail did not differ significantly [123, “Qualitative Results” and fig. 8]. InkSeine kept a query with the ink that prompted it so the writer could return to it later [124, fig. 3]. A Microsoft patent describes recognizing marks using the surrounding document structure and anchoring them for reflow [126].
 
 ## 7. Implementation building blocks
 
 | Purpose | Building block | Caveats |
 |---|---|---|
-| Read the selection | Selection API [128] | One range only; focusing an input hides the selection, so save the Range first. |
+| Read the selection | Selection API [128] | Capture the range and quote before moving focus to a control. Represent multiple excerpts in application state. |
 | Map a selection to a row or item | `Element.closest()` [129] | Rebuild the row from its cells plus the `th` texts. |
 | Snap to sentences | `Intl.Segmenter` [134] | `Selection.modify` lacks sentence granularity in Firefox. |
 | Keep the selection painted; mark states | CSS Custom Highlight API [133] | Baseline since June 2025; text styles only. |
@@ -229,38 +249,34 @@ Hypertext offers in-place alternatives to new turns: StretchText [100], Fluid Do
 | Hit-test strokes | `elementsFromPoint` [131]; `caretPositionFromPoint` [130] | Set the overlay to `pointer-events: none`; caret API Baseline only since Dec 2025, so fall back to `caretRangeFromPoint`. |
 | Lasso and stroke drawing | d3 [140] | Already installed. |
 | Ink polish | perfect-freehand [142]; Rough Notation [143] | Optional; Rough Notation misbehaves inside tables. |
-| Shape recognition | $1, $P, $Q [144] | Rotation-invariant; only worth it beyond two or three gestures. |
-| Prompt structure | OpenAI prompt guide [145] | XML tags and examples are portable; `json_schema` is OpenAI-only. |
-| Provider constraints | DeepSeek docs [146] | Supports `json_object` only; content can come back blank; the API is stateless. |
+| Shape recognition | $1 unistroke recognizer [144] | Its default rotation normalization loses orientation cues. Use the stroke’s position relative to the text to distinguish an underline from a strike. |
+| Prompt structure | OpenAI prompt guide [145] | Use explicit sections for the instruction, selection and context. Check structured-output support for the chosen provider and model. |
+| Provider constraints | DeepSeek docs [146] | DeepSeek documents `json_object` and warns that a request can return empty content. Supply the context needed for each follow-up. |
 | Platform protocol | Apps SDK and MCP Apps [147] | Reference only. |
 
-The minimal path needs no new dependency. Stamp `data-row` attributes in a marked `table()` override, sanitize, find the unit with `closest()`, and post `{question, answer, selection, blockType, command}` to Flask, which assembles one prompt.
+The current client renders the latest reply and posts only `{text}` to Flask. A row-level follow-up would need to retain the originating question and reply, give the row an ID within that reply, and send its header–value pairs with the command. For a phrase that appears twice, retain the quote, its surrounding words and the source block. Flask can then assemble a single request from the active content. To support dismissal, keep the original row available for Undo and omit it when assembling later requests. [127][129][135][146] [Chat client](../../client/src/components/Chat.vue) and [Flask endpoint](../../server/app.py)
 
 ## 8. Gaps and opportunities
 
-**What this project could do that no surveyed system does:**
+The open question is whether readers benefit from combining structural selection, an answer beside its source, and reversible exclusion in an ordinary Markdown chat reply. ChatGPT Data Analysis already selects rows in uploaded tables, Elicit exposes supporting passages for a paper-table cell, and Memory Sandbox already lets users withhold context. The reviewed studies establish precedents for each operation. They leave their combined effect on this reading task open. [60][74][26]
 
-1. **Snap to rows and items in ordinary chat replies.** Chat UIs use character ranges [57][90][91]; row selection exists only in data-file tables [60], document canvases [63][65] and paper tools [74].
-2. **Make "not relevant" persist.** Trim and toggle exist [2][12], but no system tested here sends exclusions into later prompts. Remove the item from the resent answer and keep a visible, reversible stub [30][45][55].
-3. **Let an anchored answer be promoted.** An inline, collapsible answer under the row with a "move to chat" action reconciles the trend toward the main thread [58][90] with users' wish to stay in place [56][57].
-4. **Choose defaults by selection type.** Offer "More details" and "Not relevant" for a row and "Explain" for a sentence [78][120].
-5. **Match the format for tables.** Apply the DirectGPT and Graphologue recipes [1][2] so that details for a row stay tied to that row.
-6. **Add an optional stroke layer.** Circle to select and strike through for "not relevant" [40][84], hit-tested against the DOM [130][131].
+The assignment’s paper table suggests three tasks for a comparison with a quote-into-composer baseline. Use the same source material and model in both interfaces. [57][90][91]
 
-**Risks and open questions:**
+| Task | Proposed interaction | What to measure |
+|---|---|---|
+| Ask for more detail about *Fixation and Creativity in Data Visualization Design* | Select the row, show the paper title, and offer “More details.” Keep each value with its column label. Show a collapsible answer under the row, with a way to continue in the thread. | Record wrong-paper answers, time to resume browsing and whether factual details are supported by the paper. Compare a labelled row with the same row in the full active reply to see when wider context helps. [1][3][9] |
+| Explain one occurrence of a repeated phrase | Highlight the phrase, show the captured quote, and offer “Explain” or a custom question. Use the containing sentence to disambiguate the occurrence. | Score whether the explanation addresses the intended meaning. Record extra prompts, selection corrections, accidental toolbar openings while copying, and distraction. Test keyboard and touch selection as well as mouse input. [14][38][57][71] |
+| Dismiss one paper, ask about the remaining papers, then undo | “Not relevant” collapses the selected row to a labelled stub. Exclude that item from later context in the thread. Undo restores it. The scope is one paper. | Inspect the next request after dismissal and after Undo. Separately record whether the model mentions the paper again and whether the reader expected the whole topic to be excluded. [26][29][30][55] |
 
-- **Distraction and copying:** popovers are the most common complaint [57][62][72]. Decide on a minimum length, a delay and an off switch, and keep native copy working.
-- **Stale anchors:** re-rendering `v-html` destroys saved Ranges. Re-resolve anchors from `data-row` attributes or quote selectors [127]. This is inferred from the APIs; no surveyed source reports it.
-- **Format compliance:** no format-following benchmark was verified. Check returned rows on the client.
-- **Hallucinated details:** show the row's source link, as in [74][76], or add a verify step [5].
-- **Attention:** limit open answers and nesting depth [110][115], and expect more mental demand than plain chat [25].
-- **Accessibility and touch:** no source covers keyboard row selection, ARIA for the popover, screen-reader announcements or long-press conflicts on phones.
-- **Evaluation:** compare against a quote-into-composer baseline [57] on time and prompt count, as DirectGPT did [1]. Add NASA-TLX and distraction ratings [9][25], frame the measures as gulfs of execution and evaluation [101], and use the human-AI guidelines as a heuristic checklist [107].
-- **Survey gaps:** two relevant papers (Lignin, Branchat) could not be opened, and paper tools other than Elicit were not examined.
+Qlarify offers a way to score the first task. Its authors sampled 30 answered expansions for each of four question types, yielding 120 in total. Of those, 105 were fully supported by the paper, seven contained inaccurate details, and eight reported missing information. Some missing details appeared in tables that the system had flattened. The audit did not score relevance. A row-level evaluation should record both whether the reply addresses the selected paper and whether a cited passage or table supports what it says. A correct title shows which row the interface captured. The generated answer still needs both checks. [3, §8][5][74]
+
+Two implementation choices affect all three tasks. A reply can be re-rendered while an answer is open, so resolve a stored anchor against the reply and show the matched text again. A pen stroke through a title can also mean selection. Let a circle or stroke identify a candidate target, show the captured row, and offer dismissal as an explicit command. Check how often readers correct the target or trigger an action while scrolling or copying. [127][6][38][40][84][130][131]
+
+The product search was bounded. The December 1 review could not inspect Lignin or Branchat, and its coverage of paper-search products was limited. Appendix A records the exclusions.
 
 ## Appendix A. Excluded items
 
-These works and claims are not cited above. They are listed so the reader knows what was dropped.
+This appendix records the December 1 screening decisions. A user report retained with a caveat is identified separately.
 
 **Failed verification.** *Claude "Reply" on selected text (Anthropic, 2026)* was marked unverifiable. Its only source is a user-filed issue labelled "invalid", and no Anthropic documentation describes the feature. Related issues report that in September 2026 Reply began opening an inline editor next to the selection, and that it appears on Windows in the Code tab. Both contradict parts of the claim. A parallel pass did confirm the issue's wording, so [62] is used only with this caveat.
 
@@ -335,7 +351,7 @@ These works and claims are not cited above. They are listed so the reader knows 
 
 1. Masson, Malacria, Casiez, Vogel. DirectGPT: A Direct Manipulation Interface to Interact with Large Language Models. CHI 2024. https://arxiv.org/pdf/2310.03691
 2. Jiang, Rayan, Dow, Xia. Graphologue: Exploring Large Language Model Responses with Interactive Diagrams. UIST 2023. https://arxiv.org/pdf/2305.11473
-3. Fok, Chang, August, Zhang, Weld. Qlarify: Recursively Expandable Abstracts for Dynamic Information Retrieval over Scientific Papers. UIST 2024 (the arXiv title says "Directed"). https://arxiv.org/html/2310.07581v2
+3. Fok, Chang, August, Zhang, Weld. Qlarify: Recursively Expandable Abstracts for Dynamic Information Retrieval over Scientific Papers. UIST 2024. The supplied PDF and arXiv version use “Directed” in the title. [Proceedings entry](https://doi.org/10.1145/3654777.3676397) and [full text](https://arxiv.org/html/2310.07581v2).
 4. Suh, Min, Palani, Xia. Sensecape: Enabling Multilevel Exploration and Sensemaking with Large Language Models. UIST 2023. https://arxiv.org/pdf/2305.11483
 5. Laban, Vig, Hearst, Xiong, Wu. Beyond the Chat: Executable and Verifiable Text-Editing with LLMs (InkSync). UIST 2024. https://arxiv.org/pdf/2309.15337
 6. Rhee et al. Penquiry: A Pen-based Interactive In-situ Q&A System Leveraging LLMs. UIST 2026. https://arxiv.org/html/2609.19870
@@ -465,7 +481,7 @@ These works and claims are not cited above. They are listed so the reader knows 
 118. Hearst, Pedersen. Reexamining the Cluster Hypothesis: Scatter/Gather on Retrieval Results. SIGIR 1996. https://my.eng.utah.edu/~cs7961/papers/hearst-pedersen-sigir96.pdf
 119. Bates. The Design of Browsing and Berrypicking Techniques for the Online Search Interface. Online Review 13(5), 1989. https://pages.gseis.ucla.edu/faculty/bates/berrypicking.html
 120. Nardi, Miller, Wright. Collaborative, Programmable Intelligent Agents (Apple Data Detectors). CACM 41(3), 1998. https://www.artifex.org/~bonnie/pdf/Nardi_program_agents.pdf
-121. Miller, Bonura. From documents to objects: An overview of LiveDoc. 1998. https://www.miramontes.com/writing/livedoc/
+121. Miller, Bonura. From documents to objects: An overview of LiveDoc. SIGCHI Bulletin 30(2), 53–58, 1998. https://www.miramontes.com/writing/livedoc/
 122. Kurtenbach, Buxton. User Learning and Performance with Marking Menus. CHI 1994. https://www.billbuxton.com/MMUserLearn.html
 123. Hinckley, Baudisch, Ramos, Guimbretière. Design and Analysis of Delimiters for Selection-Action Pen Gesture Phrases in Scriboli. CHI 2005. https://www.microsoft.com/en-us/research/wp-content/uploads/2016/11/Scriboli-CHI-2005.pdf
 124. Hinckley et al. InkSeine: In Situ Search for Active Note Taking. CHI 2007. https://www.patrickbaudisch.com/publications/2007-Hinckley-CHI07-InkSeine.pdf
