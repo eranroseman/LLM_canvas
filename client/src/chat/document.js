@@ -3,7 +3,8 @@ import DOMPurify from 'dompurify'
 
 const tags = 'a b blockquote br code del div em h1 h2 h3 h4 h5 h6 hr i img kbd li mark ol p pre s samp section small span strong sub sup table tbody td th thead tr ul'.split(' ')
 const containers = new Set('blockquote div li section'.split(' '))
-const structural = new Set('blockquote div h1 h2 h3 h4 h5 h6 hr ol p pre section table ul'.split(' '))
+const structural = new Set('blockquote div h1 h2 h3 h4 h5 h6 hr li ol p pre section table tbody td th thead tr ul'.split(' '))
+const structuralSelector = [...structural].join(',')
 const textTags = new Set('h1 h2 h3 h4 h5 h6 p pre th td'.split(' '))
 
 // Track logical columns within each row group. A rowspan of zero reaches its end.
@@ -77,7 +78,7 @@ export function parseDocument(sourceId, markdown) {
       run = []
     }
     Array.from(element.childNodes).forEach((child, i) => {
-      if (wrapRuns && !structural.has(child.localName)) {
+      if (wrapRuns && !structural.has(child.localName) && !child.querySelector?.(structuralSelector)) {
         if (!run.length) start = i
         run.push(child)
       } else {
@@ -120,7 +121,7 @@ export function parseDocument(sourceId, markdown) {
     }
     const cell = tag === 'td' || tag === 'th'
     if (cell) cellNodes.set(element, node)
-    const compound = cell && element.querySelector('ul,ol,table,p,pre,blockquote,div,section')
+    const compound = (textTags.has(tag) || !structural.has(tag)) && element.querySelector(structuralSelector)
     if (textTags.has(tag) && !compound) addBlock(node, path, element.textContent, context)
     if (tag === 'th' && !['row', 'col', 'rowgroup', 'colgroup'].includes(element.scope)) {
       delete attrs.scope
