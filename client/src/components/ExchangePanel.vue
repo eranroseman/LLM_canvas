@@ -12,7 +12,8 @@ const label = computed(() => {
 })
 function toggle() {
   state.clearSelection()
-  state.expandedExchangeId = expanded.value ? null : props.exchange.id
+  if (expanded.value) state.expandedExchangeId = null
+  else state.openExchange(props.exchange)
 }
 </script>
 
@@ -23,8 +24,13 @@ function toggle() {
     <div v-if="expanded" :id="exchange.id">
       <article v-for="turn in exchange.turns" :key="turn.id" class="exchange-turn" :data-turn-id="turn.id">
         <strong class="exchange-question">{{ turn.question ?? turn.action }}</strong>
-        <ReplyContent v-if="turn.doc" :doc="turn.doc" />
-        <p v-else-if="turn.status === 'pending'">Waiting for answer…</p>
+        <div v-if="turn.status === 'pending' || turn.deferDisplay" class="exchange-delivery">
+          <span v-if="turn.status === 'pending'">Waiting for answer…</span>
+          <button v-else type="button" class="btn btn-link p-0" @click="turn.deferDisplay = false">
+            {{ turn.status === 'ready' ? 'Show answer' : 'Show request error' }}
+          </button>
+        </div>
+        <ReplyContent v-else-if="turn.doc" :doc="turn.doc" />
         <div v-else>{{ turn.error }} <button type="button" @click="state.retry(turn.id)">Retry</button></div>
       </article>
     </div>
@@ -34,5 +40,6 @@ function toggle() {
 <style>
 .exchange-panel { margin-block: .5rem; }
 .exchange-turn { margin-block: .75rem; border-inline-start: 3px solid #c8ddd1; padding-inline-start: .85rem; }
+.exchange-delivery { height: 2rem; }
 .exchange-question { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

@@ -28,6 +28,10 @@ export function useConversation() {
   const state = reactive({
     selection: null, pendingExpansion: null, keyboardBlock: null, roots: [], dismissedIds: new Set(), pending: false, error: '',
     exchanges: [], sources: new Map(), expandedExchangeId: null, announcement: '',
+    openExchange(exchange) {
+      state.expandedExchangeId = exchange.id
+      for (const turn of exchange.turns) turn.deferDisplay = false
+    },
     clearSelection() {
       state.selection = state.pendingExpansion = state.keyboardBlock = null
       window.getSelection()?.removeAllRanges()
@@ -43,7 +47,7 @@ export function useConversation() {
       }
       const turn = reactive({ id: 'turn-' + (++turnNumber), anchor, action, question, includeGroup, status: 'pending', markdown: '', doc: null })
       exchange.turns.push(turn)
-      state.expandedExchangeId = exchange.id
+      state.openExchange(exchange)
       state.clearSelection()
       await deliver(exchange, turn, payload)
     },
@@ -80,7 +84,16 @@ export function useConversation() {
     },
   })
   watch(() => state.selection, anchor => {
-    if (anchor) state.expandedExchangeId = exchangeFor(anchor)?.id ?? null
+    if (!anchor) return
+    const saved = exchangeFor(anchor)
+    if (saved) {
+      state.openExchange(saved)
+      return
+    }
+    const open = state.exchanges.find(exchange => exchange.id === state.expandedExchangeId)
+    for (const turn of open?.turns ?? []) {
+      if (turn.status === 'pending') turn.deferDisplay = true
+    }
   }, { flush: 'sync' })
   return state
 }
