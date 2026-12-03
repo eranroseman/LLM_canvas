@@ -1,9 +1,27 @@
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, inject, onMounted, onBeforeUnmount, ref } from 'vue'
+
+import SelectionActions from './SelectionActions.vue'
+import { captureRange } from '../chat/selection.js'
 
 export default defineComponent({
   name: 'ReplyContent',
   props: { doc: { type: Object, required: true } },
   setup(props, { slots }) {
+    const conversation = inject('conversation')
+    const source = ref(null)
+    const crossCell = ref(null)
+    function capture() {
+      const selection = window.getSelection()
+      if (!selection?.rangeCount || selection.isCollapsed) return
+      const range = selection.getRangeAt(0)
+      const start = range.startContainer.parentElement
+      if (start?.closest('[data-selection-controls]') || start?.closest('[data-source-id]') !== source.value) return
+      conversation.selection = captureRange(range, props.doc)
+      crossCell.value = conversation.selection?.kind === 'row' ? conversation.selection : null
+      conversation.keyboardBlock = null
+    }
+    onMounted(() => document.addEventListener('selectionchange', capture))
+    onBeforeUnmount(() => document.removeEventListener('selectionchange', capture))
     function render(node) {
       if (typeof node === 'string') return node
       const attrs = { ...node.attrs }
@@ -11,6 +29,18 @@ export default defineComponent({
       if (node.itemId) attrs['data-item-id'] = node.itemId
       if (node.groupId) attrs['data-group-id'] = node.groupId
       const children = node.children.map(render)
+      if (node.itemId && conversation.selection?.itemId === node.itemId && conversation.selection !== crossCell.value) {
+        attrs.class = 'selected-item'
+      }
+      if (node.blockId) {
+        children.push(h('button', {
+          type: 'button', class: 'select-block', 'aria-label': 'Select text',
+          onClick() {
+            conversation.selection = null
+            conversation.keyboardBlock = node.blockId
+          },
+        }))
+      }
       const content = h(node.tag, attrs, children)
       const anchorId = node.itemId ?? node.blockId
       if (!anchorId || !slots.after) return content
@@ -25,6 +55,13 @@ export default defineComponent({
       if (node.tag === 'td' || node.tag === 'th') return h(node.tag, attrs, [...children, ...after])
       return [content, ...after]
     }
-    return () => h('div', { class: 'reply-content', 'data-source-id': props.doc.sourceId }, props.doc.nodes.map(render))
+    return () => h('div', { ref: source, class: 'reply-content', 'data-source-id': props.doc.sourceId }, [
+      ...props.doc.nodes.map(render),
+      h(SelectionActions, {
+        doc: props.doc,
+        source: source.value,
+        crossCell: !!crossCell.value && conversation.selection === crossCell.value,
+      }),
+    ])
   },
 })

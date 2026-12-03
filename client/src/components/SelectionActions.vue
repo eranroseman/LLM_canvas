@@ -1,0 +1,117 @@
+<script setup>
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { passageRange, resolveTarget } from '../chat/selection.js'
+
+const props = defineProps({ doc: Object, source: Object, crossCell: Boolean })
+const conversation = inject('conversation')
+const editor = ref(null)
+const panel = ref(null)
+const rects = ref([])
+const position = ref({})
+const keyboard = computed(() => props.doc.blocks.get(conversation.keyboardBlock))
+const anchor = computed(() => {
+  const selected = conversation.selection
+  if (props.doc.blocks.has(selected?.blockId) || props.doc.items.has(selected?.itemId)) return selected
+  return null
+})
+const target = computed(() => resolveTarget(anchor.value, props.doc, conversation.dismissedIds))
+const label = computed(() => {
+  const value = target.value
+  return value?.quote ?? value?.text ?? value?.cells?.map(cell => cell.value).join(' · ')
+})
+
+function readKeyboard() {
+  const { selectionStart: start, selectionEnd: end, value } = editor.value
+  const quote = value.slice(start, end)
+  conversation.selection = quote.trim() ? { kind: 'phrase', blockId: keyboard.value.blockId, start, end, quote } : null
+}
+const expansion = computed(() => props.crossCell ? target.value : target.value?.owner)
+function expand() {
+  const { kind, itemId } = expansion.value
+  conversation.selection = { kind, itemId }
+  conversation.keyboardBlock = null
+  window.getSelection()?.removeAllRanges()
+  nextTick(() => panel.value?.focus({ preventScroll: true }))
+}
+
+function layout() {
+  const selection = anchor.value
+  const id = selection?.blockId ?? selection?.itemId ?? keyboard.value?.blockId
+  if (!id || !props.source || !panel.value) { rects.value = []; return }
+  const attr = selection?.itemId ? 'data-item-id' : 'data-block-id'
+  const element = props.source.querySelector('[' + attr + '="' + CSS.escape(id) + '"]')
+  if (!element) return
+  const range = target.value?.kind === 'phrase' && passageRange(element, selection)
+  const boxes = range ? Array.from(range.getClientRects()).filter(box => box.width && box.height) : []
+  const sourceBox = props.source.getBoundingClientRect()
+  rects.value = boxes.map(box => ({
+    left: Math.max(box.left, sourceBox.left), top: Math.max(box.top, sourceBox.top),
+    width: Math.max(0, Math.min(box.right, sourceBox.right) - Math.max(box.left, sourceBox.left)),
+    height: Math.max(0, Math.min(box.bottom, sourceBox.bottom) - Math.max(box.top, sourceBox.top)),
+  }))
+  const box = boxes.at(-1) ?? element.getBoundingClientRect()
+  const { width, height } = panel.value.getBoundingClientRect()
+  const below = box.bottom + 6
+  const top = below + height <= innerHeight ? below : box.top - height - 6
+  position.value = {
+    left: Math.max(8, Math.min(box.left, innerWidth - width - 8)) + 'px',
+    top: Math.max(8, Math.min(top, innerHeight - height - 8)) + 'px',
+    visibility: box.bottom < 0 || box.top > innerHeight ? 'hidden' : 'visible',
+  }
+}
+const observer = new ResizeObserver(layout)
+watch([panel, () => props.source], ([toolbar, source]) => {
+  observer.disconnect()
+  if (toolbar) {
+    observer.observe(toolbar)
+    observer.observe(document.body)
+  }
+  if (source) observer.observe(source)
+  layout()
+}, { flush: 'post' })
+watch([anchor, keyboard], layout, { flush: 'post' })
+watch(keyboard, async block => {
+  if (block) { await nextTick(); editor.value?.focus({ preventScroll: true }) }
+})
+onMounted(() => {
+  window.addEventListener('scroll', layout, true)
+  window.addEventListener('resize', layout)
+})
+onBeforeUnmount(() => {
+  observer.disconnect()
+  window.removeEventListener('scroll', layout, true)
+  window.removeEventListener('resize', layout)
+})
+</script>
+
+<template>
+  <Teleport to="body">
+    <div v-for="(box, i) in rects" :key="i" aria-hidden="true" class="passage-highlight"
+         :style="{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'}" />
+    <section v-if="anchor || keyboard" ref="panel" data-selection-controls class="selection-actions"
+             aria-label="Selection actions" tabindex="-1" :style="position">
+      <textarea v-if="keyboard" ref="editor" aria-label="Select passage" readonly
+                :value="keyboard.text" @select="readKeyboard" @keyup="readKeyboard" />
+      <output v-if="target" aria-label="Selected reference">{{ label }}</output>
+      <span v-else-if="anchor" role="status">Select the passage again.</span>
+      <button v-if="expansion" type="button" class="btn btn-sm btn-outline-success" @click="expand">
+        {{ expansion.kind === 'row' ? 'Use whole row' : 'Use whole item' }}
+      </button>
+    </section>
+  </Teleport>
+</template>
+
+<style>
+.select-block { position: absolute; opacity: 0; pointer-events: none; }
+.select-block:focus-visible { z-index: 2; opacity: 1; pointer-events: auto; background: white; color: #174b38; }
+.select-block::after { content: 'Select text'; }
+.selected-item { background: #e1f1e6; outline: 2px solid #579773; outline-offset: -2px; }
+.passage-highlight { position: fixed; pointer-events: none; background: rgb(49 147 82 / 22%); z-index: 2; }
+.selection-actions { position: fixed; z-index: 5; display: grid; gap: .45rem; justify-items: start;
+  width: max-content; max-width: min(30rem, calc(100vw - 16px)); max-height: 50vh; overflow: auto;
+  padding: .65rem; border: 1px solid #b5cabe; border-radius: .5rem; background: white;
+  box-shadow: 0 .15rem .6rem #1d382326; }
+.selection-actions output { font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap;
+  max-height: 6em; overflow: auto; }
+.selection-actions textarea { max-width: 100%; width: 24rem; }
+</style>

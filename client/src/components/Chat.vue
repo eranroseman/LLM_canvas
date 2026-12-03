@@ -1,9 +1,10 @@
 <script setup>
-import { ref } from 'vue'
+import { provide, ref } from 'vue'
 import ReplyContent from './ReplyContent.js'
 import { useConversation } from '../chat/conversation.js'
 
 const conversation = useConversation()
+provide('conversation', conversation)
 const inputText = ref('')
 
 async function submit() {
