@@ -25,6 +25,20 @@ export default defineComponent({
     }
     onMounted(() => document.addEventListener('selectionchange', capture))
     onBeforeUnmount(() => document.removeEventListener('selectionchange', capture))
+    // Place full-width panels at the first row boundary free of spanning source cells.
+    function bodyChildren(rows) {
+      const children = []
+      const pending = []
+      for (const row of rows) {
+        const rendered = render(row)
+        if (Array.isArray(rendered)) {
+          children.push(rendered[0])
+          pending.push(...rendered.slice(1))
+        } else children.push(rendered)
+        if (row.tag === 'tr' && !row.crossesBoundary) children.push(...pending.splice(0))
+      }
+      return children
+    }
     function render(node) {
       if (typeof node === 'string') return node
       const attrs = { ...node.attrs }
@@ -44,7 +58,7 @@ export default defineComponent({
         const cells = node.children.filter(child => ['td', 'th'].includes(child.tag))
         return h('tr', attrs, cells.map((cell, i) => h(cell.tag, cell.attrs, i === 0 ? stub : [])))
       }
-      const children = node.children.map(render)
+      const children = node.tag === 'tbody' ? bodyChildren(node.children) : node.children.map(render)
       if (node.itemId && conversation.selection?.itemId === node.itemId) {
         attrs.class = 'selected-item'
       }
@@ -70,7 +84,7 @@ export default defineComponent({
       ]
       if (!after?.length) return content
       if (node.tag === 'tr') {
-        const colspan = props.doc.items.get(anchorId).cells.length
+        const colspan = node.tableWidth
         return [content, h('tr', [h('td', { colspan }, after)])]
       }
       if (node.tag === 'li') return h('li', attrs, [...children, ...after])

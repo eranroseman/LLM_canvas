@@ -1,6 +1,7 @@
-import { marked } from 'marked'
+import { Marked } from 'marked'
 import DOMPurify from 'dompurify'
 
+const markdownParser = new Marked({ renderer: { checkbox: ({ checked }) => checked ? '☑ ' : '☐ ' } })
 const tags = 'a b blockquote br code del div em h1 h2 h3 h4 h5 h6 hr i img kbd li mark ol p pre s samp section small span strong sub sup table tbody td th thead tr ul'.split(' ')
 const containers = new Set('blockquote div li section'.split(' '))
 const structural = new Set('blockquote div h1 h2 h3 h4 h5 h6 hr li ol p pre section table tbody td th thead tr ul'.split(' '))
@@ -10,6 +11,7 @@ const textTags = new Set('h1 h2 h3 h4 h5 h6 p pre th td'.split(' '))
 // Track logical columns within each row group. A rowspan of zero reaches its end.
 function indexTable(table, rows) {
   const headers = []
+  const geometry = { width: 0 }
   for (const section of [table.tHead, ...table.tBodies].filter(Boolean)) {
     let occupied = []
     Array.from(section.rows).forEach((row, rowIndex) => {
@@ -28,19 +30,24 @@ function indexTable(table, rows) {
           const labels = headers.filter(header => header.start < end && start < header.end).map(header => header.cell)
           cells.push({ labels, cell })
         }
+        // End open-ended spans at the last source row, before appended panel rows.
+        const remaining = section.rows.length - rowIndex
+        if (!cell.rowSpan || cell.rowSpan > remaining) cell.rowSpan = remaining
         if (cell.rowSpan !== 1) {
-          occupied.push({ start, end, until: cell.rowSpan ? rowIndex + cell.rowSpan : Infinity })
+          occupied.push({ start, end, until: rowIndex + cell.rowSpan })
           occupied.sort((a, b) => a.start - b.start)
         }
         column = end
       }
-      rows.set(row, cells)
+      geometry.width = Math.max(geometry.width, column)
+      const crossesBoundary = rowIndex + 1 < section.rows.length && occupied.some(span => span.until > rowIndex + 1)
+      rows.set(row, { cells, geometry, crossesBoundary })
     })
   }
 }
 
 export function parseDocument(sourceId, markdown) {
-  const fragment = DOMPurify.sanitize(marked.parse(markdown), {
+  const fragment = DOMPurify.sanitize(markdownParser.parse(markdown), {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: tags,
     ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'start', 'colspan', 'rowspan', 'scope'],
@@ -109,7 +116,9 @@ export function parseDocument(sourceId, markdown) {
         copy.querySelectorAll('ul,ol,table').forEach(child => child.remove())
         entry = { kind: 'item', itemId, text: copy.textContent.trim() }
       } else {
-        const cells = tableRows.get(element)
+        const { cells, geometry, crossesBoundary } = tableRows.get(element)
+        node.tableWidth = geometry.width
+        node.crossesBoundary = crossesBoundary
         rowCells.set(itemId, cells)
         entry = { kind: 'row', itemId, cells: cells.map(({ labels, cell }) => ({
           label: labels.map(header => header.textContent).join(' / '), value: cell.textContent,

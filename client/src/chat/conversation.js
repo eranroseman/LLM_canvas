@@ -18,7 +18,7 @@ export function useConversation() {
       const doc = markRaw(parseDocument(turn.id, markdown))
       Object.assign(turn, { markdown, doc, status: 'ready' })
       state.sources.set(turn.id, { root, doc, exchange, turn })
-      state.announcement = 'Answer received for ' + (turn.question ?? turn.action)
+      state.announcement = 'Answer ' + turn.number + ' received for ' + turn.action
     } catch (error) {
       turn.status = 'failed'
       turn.error = error.message
@@ -57,7 +57,7 @@ export function useConversation() {
         exchange = reactive({ id: 'exchange-' + (state.exchanges.length + 1), origin: anchor, anchorId, turns: [] })
         state.exchanges.push(exchange)
       }
-      const turn = reactive({ id: 'turn-' + (++turnNumber), anchor, action, question, includeGroup, status: 'pending', markdown: '', doc: null })
+      const turn = reactive({ id: 'turn-' + (++turnNumber), number: turnNumber, anchor, action, question, includeGroup, status: 'pending', markdown: '', doc: null })
       exchange.turns.push(turn)
       state.openExchange(exchange)
       state.clearSelection()

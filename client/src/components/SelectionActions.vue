@@ -100,11 +100,37 @@ watch(keyboard, async block => {
   await nextTick()
   editor.value?.focus({ preventScroll: true })
 })
+let outsidePress = null
+function recordPress(event) {
+  outsidePress = panel.value && !panel.value.contains(event.target)
+    ? { x: event.clientX, y: event.clientY, selection: conversation.selection }
+    : null
+}
+function outsideClick(event) {
+  const press = outsidePress
+  outsidePress = null
+  if (!press || !panel.value || panel.value.contains(event.target) || press.selection !== conversation.selection) return
+  if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) return
+  if (event.target.closest('[data-selection-controls] button')) return
+  // A drag or double-click can finish with a click and a new native selection.
+  const native = window.getSelection()
+  if (!native.isCollapsed && props.source?.contains(native.anchorNode) && props.source.contains(event.target)) return
+  conversation.clearSelection()
+}
+function escape(event) {
+  if (panel.value && event.key === 'Escape' && !event.isComposing) conversation.clearSelection()
+}
 onMounted(() => {
+  document.addEventListener('pointerdown', recordPress, true)
+  document.addEventListener('click', outsideClick, true)
+  document.addEventListener('keydown', escape)
   window.addEventListener('scroll', layout, true)
   window.addEventListener('resize', layout)
 })
 onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', recordPress, true)
+  document.removeEventListener('click', outsideClick, true)
+  document.removeEventListener('keydown', escape)
   observer.disconnect()
   window.removeEventListener('scroll', layout, true)
   window.removeEventListener('resize', layout)

@@ -22,7 +22,7 @@ export function buildSelectionRequest(state, anchor, action, question, includeGr
   if (turn) payload.parent = { origin: origin.target, question: turn.question ?? turn.action }
   if (includeGroup || /\b(?:remaining|other)\s+(?:papers?|rows?|items?|entries)|\bcompare\s+(?:these|the|those)\s+(?:items?|rows?|papers?)/i.test(question ?? '')) {
     const itemId = origin.target.itemId ?? origin.target.owner?.itemId
-    const groupId = origin.doc.items.get(itemId)?.groupId
+    const groupId = origin.doc.blocks.get(origin.target.blockId)?.groupId ?? origin.doc.items.get(itemId)?.groupId
     payload.active = activeEvidence(origin.doc, state.dismissedIds, groupId)
   }
   return payload

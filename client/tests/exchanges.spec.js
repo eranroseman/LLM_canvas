@@ -12,7 +12,7 @@ async function open(page, chat, reply) {
   await page.locator('#inputText').fill('Examples')
   await page.getByRole('button', {name:'Send'}).click()
   await chat.respond(0, reply)
-  await expect(page.locator('tbody')).toBeVisible()
+  await expect(page.locator('tbody').first()).toBeVisible()
 }
 test('commands bind to each occurrence and reopening is local', async ({page, chat}) => {
   await open(page, chat, '| Topic |\n|---|\n| Read design fixation. Compare design fixation again. |')
@@ -128,4 +128,80 @@ test('copy below an expanded exchange keeps the passage still through delayed de
   await expect(editor).toBeFocused()
   await page.getByRole('button',{name:'Show answer'}).click()
   await expect(page.getByText('Delayed paragraph.', {exact:true})).toHaveCount(15)
+})
+
+test('header questions use their table group', async ({page, chat}) => {
+  await open(page, chat, '| Venue |\n|---|\n| VIS |\n\n| Paper |\n|---|\n| Other |')
+  await select(page.getByRole('columnheader').first(), 'Venue')
+  await page.getByRole('button', {name:'Ask a question'}).click()
+  await page.getByLabel('Follow-up question').fill('What about remaining rows?')
+  await page.getByLabel('Selection actions').getByRole('button',{name:'Send'}).click()
+  await chat.respond(1,'OK')
+  expect(chat.posts[1].active.map(entry => entry.cells[0].value)).toEqual(['VIS'])
+})
+
+test.describe('selection dismissal', () => {
+  test.use({ hasTouch: true })
+  test('copy then click, tap outside or escape releases the passage', async ({page, chat, context}) => {
+    await context.grantPermissions(['clipboard-read','clipboard-write'])
+    await open(page, chat, '| Venue |\n|---|\n| VIS |')
+    for (const gesture of ['click','tap','escape']) {
+      const box = await page.getByRole('columnheader').evaluate(cell => {
+        const range = document.createRange()
+        range.selectNodeContents(cell.firstChild)
+        const { left, right, top, height } = range.getBoundingClientRect()
+        return { left, right, y: top + height / 2 }
+      })
+      await page.mouse.move(box.left, box.y)
+      await page.mouse.down()
+      await page.mouse.move(box.right, box.y, { steps: 8 })
+      await page.mouse.up()
+      await expect(page.getByLabel('Selected reference')).toHaveText('Venue')
+      await page.keyboard.press('ControlOrMeta+c')
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Venue')
+      if (gesture === 'click') await page.mouse.click(2,2)
+      else if (gesture === 'tap') await page.touchscreen.tap(2,2)
+      else await page.keyboard.press('Escape')
+      await expect(page.getByLabel('Selection actions')).toHaveCount(0)
+      await expect(page.locator('.passage-highlight')).toHaveCount(0)
+    }
+    expect(chat.posts).toHaveLength(1)
+  })
+})
+
+test('task list state survives rendering and evidence collection', async ({page, chat}) => {
+  await open(page, chat, '| Venue |\n|---|\n| VIS |\n\n- [x] Done\n- [ ] Pending')
+  await expect(page.getByRole('listitem')).toHaveText(['☑ Done','☐ Pending'])
+  await page.locator('#inputText').fill('Which tasks remain?')
+  await page.locator('#inputText').press('Enter')
+  await chat.respond(1,'One')
+  expect(chat.posts[1].active.filter(entry => entry.kind === 'item').map(entry => entry.text)).toEqual(['☑ Done','☐ Pending'])
+})
+
+test('merged cell exchange preserves source rowspans and fills logical width', async ({page, chat}) => {
+  await open(page, chat, '<table><tbody><tr><td rowspan="0">Area</td><td colspan="2">Topic</td></tr><tr><td>B</td><td>C</td></tr></tbody></table>')
+  await select(page.getByRole('cell').nth(1), 'Topic')
+  await page.getByRole('button',{name:'Explain',exact:true}).click()
+  await chat.respond(1,'Detail')
+  const after = page.locator('.exchange-panel').locator('xpath=ancestor::td[1]')
+  await expect(after).toHaveAttribute('colspan','3')
+  const area = await page.getByRole('cell',{name:/Area/}).boundingBox()
+  expect((await after.boundingBox()).x).toBeCloseTo(area.x, 0)
+  const second = await page.getByRole('cell',{name:/^B/}).boundingBox()
+  expect(second.x).toBeGreaterThanOrEqual(area.x + area.width - 1)
+  expect(second.y + second.height).toBeLessThanOrEqual(area.y + area.height + 1)
+})
+
+test('identical Explain completions announce distinct turns', async ({page, chat}) => {
+  await open(page, chat, '| Venue |\n|---|\n| VIS |')
+  let prior = ''
+  for (const index of [1,2]) {
+    await select(page.getByRole('columnheader'),'Venue')
+    await page.getByRole('button',{name:'Explain',exact:true}).click()
+    await chat.respond(index,'Result')
+    const status = page.locator('[aria-live="polite"]')
+    await expect(status).toContainText('Explain')
+    await expect(status).not.toHaveText(prior)
+    prior = await status.textContent()
+  }
 })
