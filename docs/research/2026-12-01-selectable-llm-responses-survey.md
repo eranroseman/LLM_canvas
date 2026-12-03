@@ -22,11 +22,11 @@ In CanvasConvo’s five-day study of 24 people using chat alongside a branching 
 
 ### Identify the passage
 
-The same words can belong to several possible targets, as Saund and Lank illustrate with a cell that belongs to both a row and a column. In the first prototype, dragging the mouse across *design fixation* selects those words for copying or a question. If the selection lies within one row, the reader can choose “Use whole row” to highlight all its cells and ask about the paper. [Saund and Lank, §3.6][125]
+The same words can belong to several possible targets, as Saund and Lank illustrate with a cell that belongs to both a row and a column. In the first prototype, dragging the mouse across *design fixation* selects those words for copying or a question. Within a table row, “Use whole row” expands the selection to all its cells. Within a bullet or numbered item, “Use whole item” selects the entire list item. [Saund and Lank, §3.6][125]
 
 DirectGPT lets users point to the object they want to change and type an instruction. In a 12-person study of edits to text, code, and graphics, trials averaged 56 seconds with DirectGPT and 117 seconds with ChatGPT, including trials that reached the three-minute limit. [DirectGPT, §§3–4][1]
 
-For pen input, treat a stroke as a candidate selection and let the reader inspect it before acting. Penquiry snapped loose circles and underlines to PDF characters. Participants said they could see what the system had recognized, although the difference in ease-of-reference ratings between the two pen versions was inconclusive. In a separate gesture study, people used straight strokes through or under handwriting to select it. Interpreting every line through a title as a dismissal could therefore discard a paper the reader meant to ask about. [Penquiry, §§6–7][6] · [Gero et al., §§4 and 6][40]
+To draw, the reader explicitly turns on “Draw to select,” circles a passage with a mouse or pen, and inspects the highlighted text before choosing an action. Penquiry snapped loose circles and underlines to PDF characters. Participants said they could see what the system had recognized, although the difference in ease-of-reference ratings between the two pen versions was inconclusive. In a separate gesture study, people used straight strokes through or under handwriting to select it. Interpreting every line through a title as a dismissal could therefore discard a paper the reader meant to ask about. [Penquiry, §§6–7][6] · [Gero et al., §§4 and 6][40]
 
 ### Offer a command or a question
 
@@ -44,7 +44,7 @@ Qlarify shows what can go wrong when that structure disappears. Its authors samp
 
 Qlarify places a short, collapsible answer beneath the sentence a reader asked about and links it to evidence in the paper. In Ivie, 32 programmers using explanations beside generated code answered 90.2% of comprehension questions correctly, compared with 65.0% using chat. They also rated Ivie less distracting. Timing and explanation length also differed between interfaces, leaving the effect of placement alone uncertain. In AnchoredAI’s essay-revision study, 22 writers reported both greater control and higher mental demand with anchored comments. [Qlarify, §4][3] · [Ivie, §§5–6][9] · [AnchoredAI, §4.4][25]
 
-In the first prototype, an answer opens beneath its source row or paragraph. Opening a second answer collapses the first. Readers can reopen the earlier answer where they originally asked the question.
+An answer opens beneath its source row, list item, or paragraph. If the reader selects words in that answer and asks another question, the reply follows in the same exchange beneath the original source. Opening an answer at a different source collapses the previous exchange, which the reader can reopen in place.
 
 ### Make “Not relevant” reversible
 
@@ -58,7 +58,7 @@ The Vue client renders the latest Markdown response with marked and DOMPurify. I
 
 1. **Capture the target.** Keep the original question and Markdown. Assign rows and list items identifiers within their reply. For a text selection, save the quote, surrounding words, and source block before the question box takes focus. These let the client find the same occurrence after a re-render. [Selection API][128] · [W3C text quote selector][127]
 2. **Build the request.** Send the selected item, its structural context, the command or question, and the originating question. Assemble the request from the active items so a dismissed row cannot slip back in through a copy of the full reply.
-3. **Attach the result.** Attach the answer to its saved target. If a supporting passage is available, link to it. InkSync handles new factual claims by suggesting search queries so the reader can judge the evidence. [InkSync, §§4.2–4.3][5]
+3. **Attach the result.** Keep the selected passage with each question. For a question about an earlier answer, append the new turn to that answer’s exchange. If a supporting passage is available, link to it. InkSync handles new factual claims by suggesting search queries so the reader can judge the evidence. [InkSync, §§4.2–4.3][5]
 
 ## What to test
 
