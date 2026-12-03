@@ -4,7 +4,7 @@ import { activeEvidence, postChat } from './requests.js'
 
 export function useConversation() {
   const state = reactive({
-    selection: null, keyboardBlock: null, roots: [], dismissedIds: new Set(), pending: false, error: '',
+    selection: null, pendingExpansion: null, keyboardBlock: null, roots: [], dismissedIds: new Set(), pending: false, error: '',
     async send(question) {
       if (state.pending || !question.trim()) return false
       state.pending = true

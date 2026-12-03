@@ -3,11 +3,11 @@ import { test, expect } from './fixture.js'
 const wording = 'Read design fixation. Compare **design** fixation again.'
 const markdown = '| Topic | Venue |\n| --- | --- |\n| ' + wording + ' | VIS |\n\n- Bullet wording\n\n1. Numbered wording'
 
-async function openReply(page, chat) {
+async function openReply(page, chat, reply = markdown) {
   await page.goto('/')
   await page.getByRole('textbox').fill('Examples')
   await page.getByRole('button', { name: 'Send' }).click()
-  await chat.respond(0, markdown)
+  await chat.respond(0, reply)
   await expect(page.locator('td strong')).toBeVisible()
 }
 
@@ -65,7 +65,27 @@ test('a range across cells offers whole-row expansion', async ({ page, chat }) =
   await page.locator('tbody tr').evaluate(row => {
     getSelection().setBaseAndExtent(row.cells[0].firstChild, 5, row.cells[1].firstChild, 3)
   })
-  await page.getByRole('button', { name: 'Use whole row' }).click({timeout: 1500})
+  const expand = page.getByRole('button', { name: 'Use whole row' })
+  await expect(expand).toBeVisible()
+  await expect(page.getByLabel('Selected reference')).toHaveCount(0)
+  await expand.click()
   await expect(page.locator('tbody tr')).toHaveClass(/selected-item/)
+  expect(chat.posts).toHaveLength(1)
+})
+
+
+test('a range spanning two paragraphs can expand to the shared bullet', async ({ page, chat }) => {
+  await openReply(page, chat, markdown + '\n\n- First paragraph.\n\n  Second paragraph.')
+  const item = page.getByRole('listitem').filter({ hasText: 'First paragraph.' })
+  await item.evaluate(li => {
+    const [first, second] = li.querySelectorAll('p')
+    getSelection().setBaseAndExtent(first.firstChild, 6, second.firstChild, 6)
+  })
+  const expand = page.getByRole('button', { name: 'Use whole item' })
+  await expect(expand).toBeVisible()
+  await expect(page.getByLabel('Selected reference')).toHaveCount(0)
+  await expand.click()
+  await expect(item).toHaveClass(/selected-item/)
+  await expect(page.getByLabel('Selected reference')).toContainText('Second paragraph.')
   expect(chat.posts).toHaveLength(1)
 })

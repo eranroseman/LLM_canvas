@@ -10,9 +10,8 @@ export function captureRange(range, doc) {
   const other = doc.blocks.get(last?.dataset.blockId)
   if (!block || !other) return null
   if (first !== last) {
-    if (block.itemId === other.itemId && doc.items.get(block.itemId)?.kind === 'row')
-      return { kind: 'row', itemId: block.itemId }
-    return null
+    const owner = block.itemId === other.itemId && doc.items.get(block.itemId)
+    return owner ? { kind: owner.kind, itemId: owner.itemId } : null
   }
   const prefix = range.cloneRange()
   prefix.selectNodeContents(first)

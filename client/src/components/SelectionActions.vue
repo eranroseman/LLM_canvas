@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { passageRange, resolveTarget } from '../chat/selection.js'
 
-const props = defineProps({ doc: Object, source: Object, crossCell: Boolean })
+const props = defineProps({ doc: Object, source: Object })
 const conversation = inject('conversation')
 const editor = ref(null)
 const panel = ref(null)
@@ -13,6 +13,10 @@ const anchor = computed(() => {
   const selected = conversation.selection
   if (props.doc.blocks.has(selected?.blockId) || props.doc.items.has(selected?.itemId)) return selected
   return null
+})
+const candidate = computed(() => {
+  const pending = conversation.pendingExpansion
+  return props.doc.items.has(pending?.anchor.itemId) ? pending : null
 })
 const target = computed(() => resolveTarget(anchor.value, props.doc, conversation.dismissedIds))
 const label = computed(() => {
@@ -25,9 +29,11 @@ function readKeyboard() {
   const quote = value.slice(start, end)
   conversation.selection = quote.trim() ? { kind: 'phrase', blockId: keyboard.value.blockId, start, end, quote } : null
 }
-const expansion = computed(() => props.crossCell ? target.value : target.value?.owner)
+const expansion = computed(() => target.value?.owner ??
+  resolveTarget(candidate.value?.anchor, props.doc, conversation.dismissedIds))
 function expand() {
   const { kind, itemId } = expansion.value
+  conversation.pendingExpansion = null
   conversation.selection = { kind, itemId }
   conversation.keyboardBlock = null
   window.getSelection()?.removeAllRanges()
@@ -35,13 +41,13 @@ function expand() {
 }
 
 function layout() {
-  const selection = anchor.value
+  const selection = anchor.value ?? candidate.value?.anchor
   const id = selection?.blockId ?? selection?.itemId ?? keyboard.value?.blockId
   if (!id || !props.source || !panel.value) { rects.value = []; return }
   const attr = selection?.itemId ? 'data-item-id' : 'data-block-id'
   const element = props.source.querySelector('[' + attr + '="' + CSS.escape(id) + '"]')
   if (!element) return
-  const range = target.value?.kind === 'phrase' && passageRange(element, selection)
+  const range = candidate.value?.range ?? (target.value?.kind === 'phrase' && passageRange(element, selection))
   const boxes = range ? Array.from(range.getClientRects()).filter(box => box.width && box.height) : []
   const sourceBox = props.source.getBoundingClientRect()
   rects.value = boxes.map(box => ({
@@ -69,7 +75,7 @@ watch([panel, () => props.source], ([toolbar, source]) => {
   if (source) observer.observe(source)
   layout()
 }, { flush: 'post' })
-watch([anchor, keyboard], layout, { flush: 'post' })
+watch([anchor, keyboard, candidate], layout, { flush: 'post' })
 watch(keyboard, async block => {
   if (block) { await nextTick(); editor.value?.focus({ preventScroll: true }) }
 })
@@ -88,12 +94,13 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div v-for="(box, i) in rects" :key="i" aria-hidden="true" class="passage-highlight"
          :style="{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'}" />
-    <section v-if="anchor || keyboard" ref="panel" data-selection-controls class="selection-actions"
+    <section v-if="anchor || keyboard || candidate" ref="panel" data-selection-controls class="selection-actions"
              aria-label="Selection actions" tabindex="-1" :style="position">
       <textarea v-if="keyboard" ref="editor" aria-label="Select passage" readonly
                 :value="keyboard.text" @select="readKeyboard" @keyup="readKeyboard" />
       <output v-if="target" aria-label="Selected reference">{{ label }}</output>
-      <span v-else-if="anchor" role="status">Select the passage again.</span>
+      <output v-else-if="candidate && expansion" aria-label="Selected text">{{ candidate.quote }}</output>
+      <span v-else-if="anchor || candidate" role="status">Select the passage again.</span>
       <button v-if="expansion" type="button" class="btn btn-sm btn-outline-success" @click="expand">
         {{ expansion.kind === 'row' ? 'Use whole row' : 'Use whole item' }}
       </button>
