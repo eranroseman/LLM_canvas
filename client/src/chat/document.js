@@ -6,14 +6,49 @@ const containers = new Set('blockquote div li section'.split(' '))
 const structural = new Set('blockquote div h1 h2 h3 h4 h5 h6 hr ol p pre section table ul'.split(' '))
 const textTags = new Set('h1 h2 h3 h4 h5 h6 p pre th td'.split(' '))
 
+// Track logical columns within each row group. A rowspan of zero reaches its end.
+function indexTable(table, rows) {
+  const headers = []
+  for (const section of [table.tHead, ...table.tBodies].filter(Boolean)) {
+    let occupied = []
+    Array.from(section.rows).forEach((row, rowIndex) => {
+      occupied = occupied.filter(span => span.until > rowIndex)
+      let column = 0
+      const cells = []
+      for (const cell of row.cells) {
+        for (const span of occupied) {
+          if (span.start <= column && column < span.end) column = span.end
+        }
+        const start = column
+        const end = start + cell.colSpan
+        if (section === table.tHead) {
+          if (!['row', 'rowgroup'].includes(cell.scope)) headers.push({ start, end, cell })
+        } else {
+          const label = headers.filter(header => header.start < end && start < header.end)
+            .map(header => header.cell.textContent).join(' / ')
+          cells.push({ label, value: cell.textContent })
+        }
+        if (cell.rowSpan !== 1) {
+          occupied.push({ start, end, until: cell.rowSpan ? rowIndex + cell.rowSpan : Infinity })
+          occupied.sort((a, b) => a.start - b.start)
+        }
+        column = end
+      }
+      rows.set(row, cells)
+    })
+  }
+}
+
 export function parseDocument(sourceId, markdown) {
   const fragment = DOMPurify.sanitize(marked.parse(markdown), {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: tags,
-    ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'start', 'colspan', 'rowspan'],
+    ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'start', 'colspan', 'rowspan', 'scope'],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   })
+  const tableRows = new WeakMap()
+  fragment.querySelectorAll('table').forEach(table => indexTable(table, tableRows))
   const blocks = new Map()
   const items = new Map()
   const evidence = []
@@ -72,17 +107,17 @@ export function parseDocument(sourceId, markdown) {
         copy.querySelectorAll('ul,ol,table').forEach(child => child.remove())
         entry = { kind: 'item', itemId, text: copy.textContent.trim() }
       } else {
-        const headers = element.closest('table').tHead?.rows[0]?.cells ?? []
-        entry = { kind: 'row', itemId, cells: Array.from(element.cells, (cell, i) => ({
-          label: headers[i]?.textContent ?? '', value: cell.textContent,
-        })) }
+        entry = { kind: 'row', itemId, cells: tableRows.get(element) }
       }
       items.set(itemId, { ...entry, groupId: context.groupId, parentId: context.itemId })
       evidence.push(entry)
       context = { ...context, itemId }
     }
     if (textTags.has(tag)) addBlock(node, path, element.textContent, context)
-    if (tag === 'th') attrs.scope = 'col'
+    if (tag === 'th' && !['row', 'col', 'rowgroup', 'colgroup'].includes(element.scope)) {
+      delete attrs.scope
+      if (element.closest('thead')) attrs.scope = 'col'
+    }
     node.children = children(element, path, context, containers.has(tag))
     return node
   }

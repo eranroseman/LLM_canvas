@@ -49,3 +49,21 @@ test('nested list evidence retains its order and a failed send remains editable'
   expect(chat.posts[1].active.map(entry => entry.text)).toEqual(['Parent wording', 'Child wording', 'Last item'])
   expect(new Set(chat.posts[1].active.map(entry => entry.itemId)).size).toBe(3)
 })
+
+test('table evidence follows logical columns across header and body spans', async ({ page, chat }) => {
+  await page.goto('/')
+  await ask(page, 'What do you want to chat about?', originalQuestion)
+  await chat.respond(0, `<table><thead>
+    <tr><th rowspan="2">Paper</th><th colspan="2" scope="colgroup">Review</th></tr>
+    <tr><th>Method</th><th>Venue</th></tr></thead><tbody>
+    <tr><th scope="row" rowspan="2">A</th><td>Survey</td><td>VIS</td></tr>
+    <tr><td colspan="2">Unreported</td></tr></tbody></table>`)
+  await expect(page.getByRole('rowheader', { name: 'A' })).toBeVisible()
+  await expect(page.getByText('Review', { exact: true })).toHaveAttribute('scope', 'colgroup')
+  await ask(page, originalQuestion, nextQuestion)
+  await chat.respond(1, 'Done')
+  expect(chat.posts[1].active.map(row => row.cells)).toEqual([
+    [{ label: 'Paper', value: 'A' }, { label: 'Review / Method', value: 'Survey' }, { label: 'Review / Venue', value: 'VIS' }],
+    [{ label: 'Review / Method / Venue', value: 'Unreported' }],
+  ])
+})
