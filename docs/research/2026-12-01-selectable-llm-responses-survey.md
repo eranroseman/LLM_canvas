@@ -32,7 +32,7 @@ For pen input, treat a stroke as a candidate selection and let the reader inspec
 
 Qlarify tested how readers ask for detail about part of a scientific abstract. In a deployment with 275 users, the three fixed options (*Define*, *Expand*, and *Why*) accounted for 88.2% of expansions. In a later comparison, the researchers dropped *Why* and let readers edit a suggested question. Twelve readers asked an average of 15.0 questions with Qlarify and 9.6 with a question box. One interviewee, however, found the suggested terms so prominent that it was easy to forget any text could be selected. [Qlarify, §§5–7][3]
 
-For a row or list item, offer “More details” and “Not relevant.” For a phrase, offer “Explain.” Let readers type a question such as “How did the authors measure fixation?” in either case. Reveal the actions on demand so someone selecting text to copy can finish uninterrupted.
+In the first prototype, selecting text leaves it available to copy. Choosing “More details” on an item or “Explain” on a phrase sends the request immediately. “Ask a question” opens the composer with the selected target visible and waits for the reader to send. “Not relevant” dismisses an item.
 
 ### Give the model enough context
 
@@ -44,7 +44,7 @@ Qlarify shows what can go wrong when that structure disappears. Its authors samp
 
 Qlarify places a short, collapsible answer beneath the sentence a reader asked about and links it to evidence in the paper. In Ivie, 32 programmers using explanations beside generated code answered 90.2% of comprehension questions correctly, compared with 65.0% using chat. They also rated Ivie less distracting. Timing and explanation length also differed between interfaces, leaving the effect of placement alone uncertain. In AnchoredAI’s essay-revision study, 22 writers reported both greater control and higher mental demand with anchored comments. [Qlarify, §4][3] · [Ivie, §§5–6][9] · [AnchoredAI, §4.4][25]
 
-For the paper table, try one collapsible answer beneath the selected row. Keep the original row visible and let the reader continue a longer discussion in the main thread.
+In the first prototype, an answer opens beneath its source row or paragraph. Opening a second answer collapses the first. Readers can reopen the earlier answer where they originally asked the question.
 
 ### Make “Not relevant” reversible
 
