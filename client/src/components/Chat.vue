@@ -1,44 +1,42 @@
-<template>
-    <div class="card p-4 shadow-sm">
-      <div class="mb-3">
-        <label for="inputText" class="form-label">What do you want to chat about?</label>
-        <input
-          id="inputText"
-          v-model="inputText"
-          class="form-control"
-          placeholder="Type something..."
-        />
-      </div>
-
-      <div class="d-flex gap-2">
-        <button class="btn btn-success" @click="sendData">
-          <i class="bi bi-arrow-right"></i>
-        </button>
-      </div>
-
-      <div class="mt-4">
-        <h5>Response:</h5>
-        <div class="border rounded p-3 bg-light" v-html="reply"></div>
-      </div>
-    </div>
-</template>
-
 <script setup>
 import { ref } from 'vue'
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import ReplyContent from './ReplyContent.js'
+import { useConversation } from '../chat/conversation.js'
 
-const reply = ref('')
+const conversation = useConversation()
 const inputText = ref('')
 
-async function sendData() {
-  const res = await fetch('http://localhost:5001/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: inputText.value })
-  })
-  const data = await res.json()
-  // LLM output is untrusted HTML-capable text: sanitize after markdown render.
-  reply.value = DOMPurify.sanitize(marked.parse(data["message"]))
+async function submit() {
+  if (await conversation.send(inputText.value)) inputText.value = ''
 }
 </script>
+
+<template>
+  <main class="chat mx-auto">
+    <article v-for="root in conversation.roots" :key="root.id" class="card shadow-sm p-3 p-md-4 mb-4">
+      <h2 class="h5 mb-3">{{ root.question }}</h2>
+      <ReplyContent :doc="root.doc" />
+    </article>
+    <form class="card shadow-sm p-3 p-md-4" @submit.prevent="submit">
+      <label for="inputText" class="form-label">{{ conversation.roots.at(-1)?.question ?? 'What do you want to chat about?' }}</label>
+      <div class="d-flex gap-2">
+        <input id="inputText" v-model="inputText" class="form-control" placeholder="Type something..." :readonly="conversation.pending" />
+        <button class="btn btn-success" aria-label="Send" :disabled="conversation.pending || !inputText.trim()">
+          <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </button>
+      </div>
+      <p v-if="conversation.error" role="alert" class="text-danger mt-2 mb-0">{{ conversation.error }}</p>
+    </form>
+  </main>
+</template>
+
+<style>
+.chat { max-width: 58rem; margin-block: 2rem; }
+.reply-content { overflow-x: auto; line-height: 1.65; overflow-wrap: anywhere; }
+.reply-content p { max-width: 76ch; }
+.reply-content table { width: 100%; margin-block: 1rem; border-collapse: collapse; }
+.reply-content th, .reply-content td { padding: .6rem .75rem; border-bottom: 1px solid #dce1de; vertical-align: top; }
+.reply-content th { background: #f4f7f5; }
+.reply-content blockquote { padding-inline-start: 1rem; border-inline-start: 3px solid #b7c9be; }
+.reply-content pre { padding: .75rem; background: #f5f6f5; }
+</style>
