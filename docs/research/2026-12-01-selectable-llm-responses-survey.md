@@ -22,7 +22,7 @@ In CanvasConvo’s five-day study of 24 people using chat alongside a branching 
 
 ### Identify the passage
 
-A click inside a table can refer to a word, a cell, or the entire row. Saund and Lank illustrate the ambiguity with a cell that belongs to both a row group and a column group. For the paper table, give each row a control that highlights all its cells and shows the paper title. Leave the words in those cells available for ordinary text selection and copying. The same distinction applies to a list item and a phrase within it. [Saund and Lank, §3.6][125]
+The same words can belong to several possible targets, as Saund and Lank illustrate with a cell that belongs to both a row and a column. In the first prototype, dragging the mouse across *design fixation* selects those words for copying or a question. If the selection lies within one row, the reader can choose “Use whole row” to highlight all its cells and ask about the paper. [Saund and Lank, §3.6][125]
 
 DirectGPT lets users point to the object they want to change and type an instruction. In a 12-person study of edits to text, code, and graphics, trials averaged 56 seconds with DirectGPT and 117 seconds with ChatGPT, including trials that reached the three-minute limit. [DirectGPT, §§3–4][1]
 
