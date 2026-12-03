@@ -31,6 +31,19 @@ export default defineComponent({
       if (node.blockId) attrs['data-block-id'] = node.blockId
       if (node.itemId) attrs['data-item-id'] = node.itemId
       if (node.groupId) attrs['data-group-id'] = node.groupId
+      if (node.itemId && conversation.dismissedIds.has(node.itemId)) {
+        const item = props.doc.items.get(node.itemId)
+        const title = item.text || item.cells?.find(cell => /paper|title/i.test(cell.label))?.value || item.cells?.[0]?.value
+        const stub = [title + ' · Excluded ', h('button', {
+          type: 'button', class: 'btn btn-sm btn-link',
+          onMousedown: event => event.preventDefault(),
+          onClick: () => conversation.setDismissed(node.itemId, false),
+        }, 'Undo')]
+        attrs['data-selection-controls'] = ''
+        if (node.tag === 'li') return h('li', attrs, stub)
+        const cells = node.children.filter(child => ['td', 'th'].includes(child.tag))
+        return h('tr', attrs, cells.map((cell, i) => h(cell.tag, cell.attrs, i === 0 ? stub : [])))
+      }
       const children = node.children.map(render)
       if (node.itemId && conversation.selection?.itemId === node.itemId) {
         attrs.class = 'selected-item'

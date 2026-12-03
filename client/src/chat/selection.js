@@ -29,7 +29,7 @@ export function resolveTarget(anchor, doc, dismissedIds) {
   const itemId = anchor.itemId ?? block?.itemId
   for (let id = itemId; id; id = doc.items.get(id)?.parentId)
     if (dismissedIds.has(id)) return null
-  const owner = itemId && doc.evidence.find(entry => entry.itemId === itemId)
+  const owner = itemId && doc.eligible(doc.evidence.find(entry => entry.itemId === itemId), dismissedIds)
   if (anchor.kind !== 'phrase') return owner?.kind === anchor.kind ? owner : null
   const { start, end, quote } = anchor
   if (!block || !Number.isInteger(start) || !Number.isInteger(end) ||

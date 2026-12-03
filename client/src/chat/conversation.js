@@ -32,6 +32,18 @@ export function useConversation() {
       state.expandedExchangeId = exchange.id
       for (const turn of exchange.turns) turn.deferDisplay = false
     },
+    setDismissed(itemId, dismissed) {
+      if (!dismissed) { state.dismissedIds.delete(itemId); return }
+      state.dismissedIds.add(itemId)
+      const current = state.selection ?? state.pendingExpansion?.anchor
+      const keyboardSource = state.keyboardBlock && Array.from(state.sources.values()).find(
+        source => source.doc.blocks.has(state.keyboardBlock))
+      const keyboardItem = keyboardSource?.doc.blocks.get(state.keyboardBlock)?.itemId
+      if ((current && !locateAnchor(state, current)) ||
+          (keyboardItem && !locateAnchor(state, keyboardSource.doc.items.get(keyboardItem)))) state.clearSelection()
+      const open = state.exchanges.find(exchange => exchange.id === state.expandedExchangeId)
+      if (open && !locateAnchor(state, open.origin)) state.expandedExchangeId = null
+    },
     clearSelection() {
       state.selection = state.pendingExpansion = state.keyboardBlock = null
       window.getSelection()?.removeAllRanges()

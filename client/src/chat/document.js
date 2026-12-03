@@ -24,9 +24,8 @@ function indexTable(table, rows) {
         if (section === table.tHead) {
           if (!['row', 'rowgroup'].includes(cell.scope)) headers.push({ start, end, cell })
         } else {
-          const label = headers.filter(header => header.start < end && start < header.end)
-            .map(header => header.cell.textContent).join(' / ')
-          cells.push({ label, value: cell.textContent })
+          const labels = headers.filter(header => header.start < end && start < header.end).map(header => header.cell)
+          cells.push({ labels, cell })
         }
         if (cell.rowSpan !== 1) {
           occupied.push({ start, end, until: cell.rowSpan ? rowIndex + cell.rowSpan : Infinity })
@@ -52,6 +51,8 @@ export function parseDocument(sourceId, markdown) {
   const blocks = new Map()
   const items = new Map()
   const evidence = []
+  const cellNodes = new WeakMap()
+  const rowCells = new Map()
 
   function addBlock(node, path, text, context) {
     const blockId = sourceId + ':block:' + path
@@ -107,20 +108,44 @@ export function parseDocument(sourceId, markdown) {
         copy.querySelectorAll('ul,ol,table').forEach(child => child.remove())
         entry = { kind: 'item', itemId, text: copy.textContent.trim() }
       } else {
-        entry = { kind: 'row', itemId, cells: tableRows.get(element) }
+        const cells = tableRows.get(element)
+        rowCells.set(itemId, cells)
+        entry = { kind: 'row', itemId, cells: cells.map(({ labels, cell }) => ({
+          label: labels.map(header => header.textContent).join(' / '), value: cell.textContent,
+        })) }
       }
       items.set(itemId, { ...entry, groupId: context.groupId, parentId: context.itemId })
       evidence.push(entry)
       context = { ...context, itemId }
     }
-    if (textTags.has(tag)) addBlock(node, path, element.textContent, context)
+    const cell = tag === 'td' || tag === 'th'
+    if (cell) cellNodes.set(element, node)
+    const compound = cell && element.querySelector('ul,ol,table,p,pre,blockquote,div,section')
+    if (textTags.has(tag) && !compound) addBlock(node, path, element.textContent, context)
     if (tag === 'th' && !['row', 'col', 'rowgroup', 'colgroup'].includes(element.scope)) {
       delete attrs.scope
       if (element.closest('thead')) attrs.scope = 'col'
     }
-    node.children = children(element, path, context, containers.has(tag))
+    node.children = children(element, path, context, containers.has(tag) || compound)
     return node
   }
 
-  return { sourceId, nodes: children(fragment, 'root', {}, true), blocks, items, evidence }
+  function activeText(node, dismissedIds) {
+    if (typeof node === 'string') return node
+    if (dismissedIds.has(node.itemId)) return ''
+    return node.children.map(child => activeText(child, dismissedIds)).join('')
+  }
+
+  function eligible(entry, dismissedIds) {
+    for (let id = entry?.itemId; id; id = items.get(id)?.parentId) {
+      if (dismissedIds.has(id)) return null
+    }
+    if (entry?.kind !== 'row') return entry
+    return { kind: 'row', itemId: entry.itemId, cells: rowCells.get(entry.itemId).map(({ labels, cell }) => ({
+      label: labels.map(header => activeText(cellNodes.get(header), dismissedIds)).join(' / '),
+      value: activeText(cellNodes.get(cell), dismissedIds),
+    })) }
+  }
+
+  return { sourceId, nodes: children(fragment, 'root', {}, true), blocks, items, evidence, eligible }
 }

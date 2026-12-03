@@ -4,6 +4,7 @@ import { locateAnchor } from '../chat/requests.js'
 import ReplyContent from './ReplyContent.js'
 const props = defineProps({ exchange: Object })
 const state = inject('conversation')
+const visibleTurns = computed(() => props.exchange.turns.filter(turn => locateAnchor(state, turn.anchor)))
 const expanded = computed(() => state.expandedExchangeId === props.exchange.id)
 const label = computed(() => {
   const target = locateAnchor(state, props.exchange.origin)?.target
@@ -22,7 +23,7 @@ function toggle() {
     <button class="btn btn-sm btn-outline-success" type="button" :aria-expanded="expanded"
             :aria-controls="exchange.id" @click="toggle">{{ label }}</button>
     <div v-if="expanded" :id="exchange.id">
-      <article v-for="turn in exchange.turns" :key="turn.id" class="exchange-turn" :data-turn-id="turn.id">
+      <article v-for="turn in visibleTurns" :key="turn.id" class="exchange-turn" :data-turn-id="turn.id">
         <strong class="exchange-question">{{ turn.question ?? turn.action }}</strong>
         <div v-if="turn.status === 'pending' || turn.deferDisplay" class="exchange-delivery">
           <span v-if="turn.status === 'pending'">Waiting for answer…</span>

@@ -3,14 +3,14 @@ import { resolveTarget } from './selection.js'
 export function locateAnchor(state, anchor) {
   const source = Array.from(state.sources.values()).find(({ doc }) =>
     doc.items.has(anchor?.itemId) || doc.blocks.has(anchor?.blockId))
-  if (!source) return null
+  if (!source || (source.turn && !locateAnchor(state, source.turn.anchor))) return null
   const target = resolveTarget(anchor, source.doc, state.dismissedIds)
   return target && { ...source, target }
 }
 
 export function buildSelectionRequest(state, anchor, action, question, includeGroup = false) {
   const source = locateAnchor(state, anchor)
-  if (!source) return null
+  if (!source || (source.turn && !locateAnchor(state, source.turn.anchor))) return null
   const { target, root, exchange, turn } = source
   const payload = { kind: 'selection', originQuestion: root.question, action, target }
   if (action === 'Ask a question') {
@@ -31,14 +31,8 @@ export function buildSelectionRequest(state, anchor, action, question, includeGr
 export function activeEvidence(doc, dismissedIds, groupId) {
   return doc.evidence.filter(entry => {
     const owner = doc.items.get(entry.itemId) ?? doc.blocks.get(entry.blockId)
-    if (groupId && owner.groupId !== groupId) return false
-    let item = doc.items.get(entry.itemId)
-    while (item) {
-      if (dismissedIds.has(item.itemId)) return false
-      item = doc.items.get(item.parentId)
-    }
-    return true
-  })
+    return !groupId || owner.groupId === groupId
+  }).map(entry => doc.eligible(entry, dismissedIds)).filter(Boolean)
 }
 
 export async function postChat(payload) {

@@ -125,6 +125,8 @@ onBeforeUnmount(() => {
         <button type="button" class="btn btn-sm btn-success" @click="send(target.kind === 'phrase' ? 'Explain' : 'More details')">
           {{ target.kind === 'phrase' ? 'Explain' : 'More details' }}
         </button>
+        <button v-if="target.itemId" type="button" class="btn btn-sm btn-outline-secondary"
+                @click="conversation.setDismissed(target.itemId, true)">Not relevant</button>
         <button type="button" class="btn btn-sm btn-outline-success" @click="ask">Ask a question</button>
       </template>
       <form v-if="target && composing" @submit.prevent="send('Ask a question')">
