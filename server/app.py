@@ -4,6 +4,8 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from openai import OpenAI
 
+from chat_messages import build_messages
+
 app = Flask(__name__)
 CORS(app)  # Allow Vue frontend to call the API
 
@@ -19,12 +21,16 @@ KILO_MODEL = os.environ.get("KILO_MODEL", "deepseek/deepseek-v4-flash")
 
 @app.route("/api/chat", methods=["POST"])
 def echo_message():
-    data = request.get_json()
+    try:
+        messages = build_messages(request.get_json(silent=True))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
     client = OpenAI(api_key=KILO_API_KEY, base_url=KILO_BASE_URL)
 
     response = client.chat.completions.create(
         model=KILO_MODEL,
-        messages=[{"role": "user", "content": data["text"]}],
+        messages=messages,
     )
     return jsonify({"message": response.choices[0].message.content})
 
