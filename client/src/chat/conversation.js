@@ -1,10 +1,60 @@
-import { markRaw, reactive } from 'vue'
+import { markRaw, reactive, watch } from 'vue'
 import { parseDocument } from './document.js'
-import { activeEvidence, postChat } from './requests.js'
+import { activeEvidence, buildSelectionRequest, locateAnchor, postChat } from './requests.js'
 
 export function useConversation() {
+  let turnNumber = 0
+  function identity(anchor) {
+    return anchor.itemId ?? [anchor.blockId, anchor.start, anchor.end].join('/')
+  }
+  function exchangeFor(anchor) {
+    return locateAnchor(state, anchor)?.exchange ?? state.exchanges.find(entry => identity(entry.origin) === identity(anchor))
+  }
+  async function deliver(exchange, turn, payload) {
+    const root = locateAnchor(state, exchange.origin).root
+    turn.status = 'pending'
+    try {
+      const markdown = await postChat(payload)
+      const doc = markRaw(parseDocument(turn.id, markdown))
+      Object.assign(turn, { markdown, doc, status: 'ready' })
+      state.sources.set(turn.id, { root, doc, exchange, turn })
+      state.announcement = 'Answer received for ' + (turn.question ?? turn.action)
+    } catch (error) {
+      turn.status = 'failed'
+      turn.error = error.message
+      state.announcement = error.message
+    }
+  }
   const state = reactive({
     selection: null, pendingExpansion: null, keyboardBlock: null, roots: [], dismissedIds: new Set(), pending: false, error: '',
+    exchanges: [], sources: new Map(), expandedExchangeId: null, announcement: '',
+    clearSelection() {
+      state.selection = state.pendingExpansion = state.keyboardBlock = null
+      window.getSelection()?.removeAllRanges()
+    },
+    async sendFollowUp(anchor, action, question, includeGroup = false) {
+      const payload = buildSelectionRequest(state, anchor, action, question, includeGroup)
+      if (!payload) { state.announcement = 'Select the passage again.'; return }
+      let exchange = exchangeFor(anchor)
+      if (!exchange) {
+        const anchorId = payload.target.itemId ?? payload.target.owner?.itemId ?? anchor.blockId
+        exchange = reactive({ id: 'exchange-' + (state.exchanges.length + 1), origin: anchor, anchorId, turns: [] })
+        state.exchanges.push(exchange)
+      }
+      const turn = reactive({ id: 'turn-' + (++turnNumber), anchor, action, question, includeGroup, status: 'pending', markdown: '', doc: null })
+      exchange.turns.push(turn)
+      state.expandedExchangeId = exchange.id
+      state.clearSelection()
+      await deliver(exchange, turn, payload)
+    },
+    async retry(turnId) {
+      const exchange = state.exchanges.find(entry => entry.turns.some(turn => turn.id === turnId))
+      const turn = exchange?.turns.find(entry => entry.id === turnId)
+      if (turn?.status !== 'failed') return
+      const payload = buildSelectionRequest(state, turn.anchor, turn.action, turn.question, turn.includeGroup)
+      if (!payload) { turn.error = 'Select the passage again.'; return }
+      await deliver(exchange, turn, payload)
+    },
     async send(question) {
       if (state.pending || !question.trim()) return false
       state.pending = true
@@ -18,6 +68,8 @@ export function useConversation() {
         const markdown = await postChat(payload)
         const id = 'root-' + (state.roots.length + 1)
         state.roots.push({ id, question, markdown, doc: markRaw(parseDocument(id, markdown)) })
+        const root = state.roots.at(-1)
+        state.sources.set(id, { root, doc: root.doc })
         return true
       } catch (error) {
         state.error = error.message
@@ -27,5 +79,8 @@ export function useConversation() {
       }
     },
   })
+  watch(() => state.selection, anchor => {
+    if (anchor) state.expandedExchangeId = exchangeFor(anchor)?.id ?? null
+  }, { flush: 'sync' })
   return state
 }

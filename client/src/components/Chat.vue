@@ -18,10 +18,11 @@ async function submit() {
       <h2 class="h5 mb-3">{{ root.question }}</h2>
       <ReplyContent :doc="root.doc" />
     </article>
+    <div role="status" aria-live="polite" class="visually-hidden">{{ conversation.announcement }}</div>
     <form class="card shadow-sm p-3 p-md-4" @submit.prevent="submit">
       <label for="inputText" class="form-label">{{ conversation.roots.at(-1)?.question ?? 'What do you want to chat about?' }}</label>
       <div class="d-flex gap-2">
-        <input id="inputText" v-model="inputText" class="form-control" placeholder="Type something..." :readonly="conversation.pending" />
+        <textarea rows="1" @keydown.enter.exact="event => { if (!event.isComposing) { event.preventDefault(); submit() } }" id="inputText" v-model="inputText" class="form-control" placeholder="Type something..." :readonly="conversation.pending" />
         <button class="btn btn-success" aria-label="Send" :disabled="conversation.pending || !inputText.trim()">
           <i class="bi bi-arrow-right" aria-hidden="true"></i>
         </button>

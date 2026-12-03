@@ -1,5 +1,6 @@
 import { defineComponent, h, inject, onMounted, onBeforeUnmount, ref } from 'vue'
 
+import ExchangePanel from './ExchangePanel.vue'
 import SelectionActions from './SelectionActions.vue'
 import { captureRange } from '../chat/selection.js'
 
@@ -14,7 +15,7 @@ export default defineComponent({
       if (!selection?.rangeCount || selection.isCollapsed) return
       const range = selection.getRangeAt(0)
       const start = range.startContainer.parentElement
-      if (start?.closest('[data-selection-controls]') || start?.closest('[data-source-id]') !== source.value) return
+      if (source.value?.contains(start?.closest('[data-selection-controls]')) || start?.closest('[data-source-id]') !== source.value) return
       const captured = captureRange(range, props.doc)
       conversation.selection = captured?.kind === 'phrase' ? captured : null
       conversation.pendingExpansion = captured?.itemId
@@ -46,9 +47,13 @@ export default defineComponent({
       }
       const content = h(node.tag, attrs, children)
       const anchorId = node.itemId ?? node.blockId
-      if (!anchorId || !slots.after) return content
+      if (!anchorId) return content
       if (!node.itemId && props.doc.blocks.get(node.blockId)?.itemId) return content
-      const after = slots.after({ anchorId })
+      const after = [
+        ...(slots.after?.({ anchorId }) ?? []),
+        ...conversation.exchanges.filter(exchange => exchange.anchorId === anchorId)
+          .map(exchange => h(ExchangePanel, { key: exchange.id, exchange })),
+      ]
       if (!after?.length) return content
       if (node.tag === 'tr') {
         const colspan = props.doc.items.get(anchorId).cells.length

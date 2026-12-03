@@ -4,6 +4,10 @@ import { passageRange, resolveTarget } from '../chat/selection.js'
 
 const props = defineProps({ doc: Object, source: Object })
 const conversation = inject('conversation')
+const composing = ref(false)
+const question = ref('')
+const includeGroup = ref(false)
+const composer = ref(null)
 const editor = ref(null)
 const panel = ref(null)
 const rects = ref([])
@@ -24,6 +28,19 @@ const label = computed(() => {
   return value?.quote ?? value?.text ?? value?.cells?.map(cell => cell.value).join(' · ')
 })
 
+watch(anchor, () => {
+  composing.value = false
+  question.value = ''
+  includeGroup.value = false
+})
+async function ask() {
+  composing.value = true
+  await nextTick()
+  composer.value?.focus({ preventScroll: true })
+}
+function send(action) {
+  conversation.sendFollowUp(anchor.value, action, composing.value ? question.value : undefined, includeGroup.value)
+}
 function readKeyboard() {
   const { selectionStart: start, selectionEnd: end, value } = editor.value
   const quote = value.slice(start, end)
@@ -96,14 +113,26 @@ onBeforeUnmount(() => {
          :style="{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'}" />
     <section v-if="anchor || keyboard || candidate" ref="panel" data-selection-controls class="selection-actions"
              aria-label="Selection actions" tabindex="-1" :style="position">
-      <textarea v-if="keyboard" ref="editor" aria-label="Select passage" readonly
+      <textarea v-if="keyboard && !composing" ref="editor" aria-label="Select passage" readonly
                 :value="keyboard.text" @select="readKeyboard" @keyup="readKeyboard" />
       <output v-if="target" aria-label="Selected reference">{{ label }}</output>
       <output v-else-if="candidate && expansion" aria-label="Selected text">{{ candidate.quote }}</output>
       <span v-else-if="anchor || candidate" role="status">Select the passage again.</span>
-      <button v-if="expansion" type="button" class="btn btn-sm btn-outline-success" @click="expand">
+      <button v-if="expansion && !composing" type="button" class="btn btn-sm btn-outline-success" @click="expand">
         {{ expansion.kind === 'row' ? 'Use whole row' : 'Use whole item' }}
       </button>
+      <template v-if="target && !composing">
+        <button type="button" class="btn btn-sm btn-success" @click="send(target.kind === 'phrase' ? 'Explain' : 'More details')">
+          {{ target.kind === 'phrase' ? 'Explain' : 'More details' }}
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-success" @click="ask">Ask a question</button>
+      </template>
+      <form v-if="target && composing" @submit.prevent="send('Ask a question')">
+        <textarea ref="composer" v-model="question" aria-label="Follow-up question" rows="3" />
+        <label><input v-model="includeGroup" type="checkbox"> Include surrounding items</label>
+        <button class="btn btn-sm btn-success" :disabled="!question.trim()">Send</button>
+        <button class="btn btn-sm btn-light" type="button" @click="composing = false">Cancel</button>
+      </form>
     </section>
   </Teleport>
 </template>
