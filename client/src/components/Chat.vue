@@ -1,5 +1,6 @@
 <script setup>
 import { provide, ref } from 'vue'
+import DrawSelection from './DrawSelection.vue'
 import ReplyContent from './ReplyContent.js'
 import { useConversation } from '../chat/conversation.js'
 
@@ -14,6 +15,7 @@ async function submit() {
 
 <template>
   <main class="chat mx-auto">
+    <DrawSelection v-if="conversation.roots.length" />
     <article v-for="root in conversation.roots" :key="root.id" class="card shadow-sm p-3 p-md-4 mb-4">
       <h2 class="h5 mb-3">{{ root.question }}</h2>
       <ReplyContent :doc="root.doc" />

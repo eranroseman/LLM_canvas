@@ -51,7 +51,8 @@ export default defineComponent({
       if (node.blockId) {
         children.push(h('button', {
           type: 'button', class: 'select-block', 'aria-label': 'Select text',
-          onClick() {
+          onClick(event) {
+            event.currentTarget.closest('[data-block-id]').scrollIntoView({block: 'nearest', behavior: 'instant'})
             conversation.pendingExpansion = null
             conversation.selection = null
             conversation.keyboardBlock = node.blockId

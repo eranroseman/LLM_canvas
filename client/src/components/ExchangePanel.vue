@@ -8,8 +8,10 @@ const visibleTurns = computed(() => props.exchange.turns.filter(turn => locateAn
 const expanded = computed(() => state.expandedExchangeId === props.exchange.id)
 const label = computed(() => {
   const target = locateAnchor(state, props.exchange.origin)?.target
-  return props.exchange.origin.quote ?? props.exchange.turns[0].question ??
+  const full = props.exchange.origin.quote ?? props.exchange.turns[0].question ??
     target?.text ?? target?.cells?.[0]?.value ?? props.exchange.turns[0].action
+  const firstLine = full.trim().split(/\r?\n/, 1)[0]
+  return firstLine.length > 90 ? firstLine.slice(0, 87).trimEnd() + '…' : firstLine
 })
 function toggle() {
   state.clearSelection()

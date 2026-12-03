@@ -62,3 +62,52 @@ export function passageRange(element, anchor) {
   }
   return null
 }
+
+// Even/odd crossings work for concave freehand outlines as well as simple circles.
+function insideStroke(x, y, points) {
+  let inside = false
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[i], b = points[j]
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)
+      inside = !inside
+  }
+  return inside
+}
+
+export function anchorFromStroke(points, sourceElement, doc) {
+  if (points.length < 4) return null
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+  for (const {x,y} of points) {
+    left = Math.min(left,x); right = Math.max(right,x)
+    top = Math.min(top,y); bottom = Math.max(bottom,y)
+  }
+  const first = points[0], last = points.at(-1)
+  if (Math.hypot(first.x-last.x, first.y-last.y) > Math.max(right-left,bottom-top) / 4) return null
+  const blocks = []
+  for (const element of sourceElement.querySelectorAll('[data-block-id]')) {
+    const block = doc.blocks.get(element.dataset.blockId)
+    if (!block) continue
+    const bounds = element.getBoundingClientRect()
+    const words = [...block.text.matchAll(/\S+/gu)]
+    const hits = []
+    if (bounds.right >= left && bounds.left <= right && bounds.bottom >= top && bounds.top <= bottom) {
+      for (const [index, word] of words.entries()) {
+        const range = passageRange(element, {start:word.index, end:word.index + word[0].length})
+        if (Array.from(range?.getClientRects() ?? []).some(r => insideStroke(r.x+r.width/2,r.y+r.height/2,points)))
+          hits.push(index)
+      }
+    }
+    blocks.push({block,words,hits})
+  }
+  const selected = blocks.filter(entry => entry.hits.length)
+  if (!selected.length) return null
+  const {block,words,hits} = selected[0]
+  const owner = doc.items.get(block.itemId)
+  if (owner && selected.every(entry => entry.block.itemId === owner.itemId) &&
+      blocks.filter(entry => entry.block.itemId === owner.itemId).every(entry => entry.words.length === entry.hits.length))
+    return {kind:owner.kind,itemId:owner.itemId}
+  if (selected.length !== 1 || hits.at(-1)-hits[0]+1 !== hits.length) return null
+  const start = words[hits[0]].index
+  const end = words[hits.at(-1)].index + words[hits.at(-1)][0].length
+  return {kind:'phrase',blockId:block.blockId,start,end,quote:block.text.slice(start,end)}
+}

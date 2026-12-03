@@ -94,7 +94,11 @@ watch([panel, () => props.source], ([toolbar, source]) => {
 }, { flush: 'post' })
 watch([anchor, keyboard, candidate], layout, { flush: 'post' })
 watch(keyboard, async block => {
-  if (block) { await nextTick(); editor.value?.focus({ preventScroll: true }) }
+  if (!block) return
+  await nextTick()
+  layout()
+  await nextTick()
+  editor.value?.focus({ preventScroll: true })
 })
 onMounted(() => {
   window.addEventListener('scroll', layout, true)
