@@ -22,7 +22,7 @@ function toggle() {
 function down(event) {
   if (!enabled.value || stroke || event.button !== 0 || !['mouse','pen'].includes(event.pointerType)) return
   const source = event.target.closest('[data-source-id]')
-  const controls = event.target.closest('[data-selection-controls],button,a,input,textarea')
+  const controls = event.target.closest('[data-selection-controls],button,input,textarea')
   if (!source || (controls && source.contains(controls))) return
   event.preventDefault()
   conversation.clearSelection()
@@ -48,18 +48,24 @@ function cancel(event) {
   clear()
   hint.value = 'Try circling one passage again.'
 }
+function preventDrawNavigation(event) {
+  if (enabled.value && ['mouse','pen'].includes(event.pointerType) && event.target.closest('[data-block-id] a'))
+    event.preventDefault()
+}
 const listeners = {pointerdown:down,pointermove:move,pointerup:up,pointercancel:cancel,lostpointercapture:cancel}
 onMounted(() => {
+  document.addEventListener('click',preventDrawNavigation,true)
   for (const [type,handle] of Object.entries(listeners)) document.addEventListener(type,handle)
 })
 onBeforeUnmount(() => {
+  document.removeEventListener('click',preventDrawNavigation,true)
   clear()
   for (const [type,handle] of Object.entries(listeners)) document.removeEventListener(type,handle)
 })
 </script>
 <template>
   <div class="mb-2 d-flex align-items-center gap-2">
-    <button type="button" class="btn btn-sm btn-outline-success" :aria-pressed="enabled" @click="toggle">Draw selection</button>
+    <button type="button" class="btn btn-sm btn-outline-success" :aria-pressed="enabled" @click="toggle">Draw to select</button>
     <small role="status">{{ hint }}</small>
   </div>
   <Teleport to="body">

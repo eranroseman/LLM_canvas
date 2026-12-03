@@ -56,7 +56,7 @@ async function stroke(page, bounds, type = 'mouse', finish = 'pointerup') {
 }
 test('circle previews and redraw replaces the target', async ({page,chat}) => {
   await open(page,chat)
-  await page.getByRole('button',{name:'Draw selection'}).click()
+  await page.getByRole('button',{name:'Draw to select'}).click()
   const rows = page.locator('tbody tr[data-item-id]')
   const words = await box(rows.first().locator('td').first(),'design fixation')
   await stroke(page, words)
@@ -74,7 +74,7 @@ test('circle previews and redraw replaces the target', async ({page,chat}) => {
 })
 test('ambiguous, cancelled and touch strokes issue no command', async ({page,chat}) => {
   await open(page,chat)
-  const toggle = page.getByRole('button',{name:'Draw selection'})
+  const toggle = page.getByRole('button',{name:'Draw to select'})
   await toggle.click()
   const cells = page.locator('tbody td')
   const words = await box(cells.first(),'design fixation')
@@ -118,4 +118,11 @@ test('the disclosure shows the first line and the expanded question preserves th
   await chat.respond(1,'From the excerpt.')
   await expect(page.locator('.exchange-panel button').first()).toHaveText('How were participants recruited?')
   expect(await page.locator('.exchange-question').textContent()).toBe(question)
+})
+test('linked text can be circled without following the link', async ({page,chat}) => {
+  await open(page,chat,reply+'\n\nRead [these linked words](#destination).')
+  await page.getByRole('button',{name:'Draw to select'}).click()
+  await stroke(page, await box(page.getByRole('link'),'linked'))
+  await expect(page.getByLabel('Selected reference')).toHaveText('linked')
+  expect(new URL(page.url()).hash).toBe('')
 })
