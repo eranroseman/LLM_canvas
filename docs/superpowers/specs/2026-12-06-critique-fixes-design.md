@@ -1,6 +1,6 @@
 # Design: address the 18 interface findings
 
-The user requested all 18 findings from the December 6 Impeccable critique, then invoked the writing-plans workflow. The findings define the approved scope; implementation details below are the agent's proposed choices for review.
+The user requested all 18 findings from the December 6 Impeccable critique, then invoked the writing-plans workflow. The user approved the implementation plan for native execution. The findings define the scope; the implementation choices below are complete and verified.
 
 Original evidence: `.impeccable/critique/2026-12-06T21-05-10Z__client-src-components-chat-vue.md`. That local archive is optional context; this spec and its implementation plan carry the requirements needed to execute elsewhere.
 

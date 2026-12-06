@@ -16,7 +16,15 @@ export function selectionScope(state, anchor) {
   const groupId = origin.doc.blocks.get(origin.target.blockId)?.groupId ?? origin.doc.items.get(itemId)?.groupId
   if (!groupId) return null
   const active = activeEvidence(origin.doc, state.dismissedIds, groupId)
-  const kind = active.find(entry => ['row', 'item'].includes(entry.kind))?.kind
+  // Group identity survives dismissal of its last eligible item.
+  const nodes = [...origin.doc.nodes]
+  let kind
+  while (nodes.length) {
+    const node = nodes.pop()
+    if (typeof node === 'string') continue
+    if (node.groupId === groupId) { kind = node.tag === 'table' ? 'row' : 'item'; break }
+    nodes.push(...node.children)
+  }
   return kind ? { groupId, kind, active, count: active.length, fromExchange: Boolean(source.turn) } : null
 }
 

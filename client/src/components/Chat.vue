@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, provide, ref } from 'vue'
+import { nextTick, provide, ref, watch } from 'vue'
 import DrawSelection from './DrawSelection.vue'
 import ReplyContent from './ReplyContent.js'
 import { useConversation } from '../chat/conversation.js'
@@ -7,12 +7,13 @@ import { useConversation } from '../chat/conversation.js'
 const conversation = useConversation()
 provide('conversation', conversation)
 const input = ref(null)
+const stopButton = ref(null)
 function submit() { conversation.send(conversation.draft) }
-async function stop() {
-  conversation.cancel()
-  await nextTick()
-  input.value?.focus({ preventScroll: true })
-}
+function stop() { conversation.cancel() }
+watch(() => conversation.pending, (pending, previous) => {
+  if (previous && !pending && document.activeElement === stopButton.value)
+    nextTick(() => input.value?.focus({ preventScroll: true }))
+}, { flush: 'pre' })
 </script>
 
 <template>
@@ -38,7 +39,7 @@ async function stop() {
       </div>
       <div v-if="conversation.pending" class="d-flex align-items-center gap-3 mt-2">
         <span>Waiting for answer…</span>
-        <button type="button" class="btn btn-sm btn-outline-secondary" @click="stop">Stop</button>
+        <button ref="stopButton" type="button" class="btn btn-sm btn-outline-secondary" @click="stop">Stop</button>
       </div>
       <p v-if="conversation.error" role="alert" class="text-danger mt-2 mb-0">{{ conversation.error }}</p>
     </form>

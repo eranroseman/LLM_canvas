@@ -24,28 +24,30 @@ watch(() => state.revealTurnId, async id => {
   if (!props.exchange.turns.some(turn => turn.id === id)) return
   await nextTick()
   if (state.revealTurnId !== id) return
-  panel.value?.querySelector('[data-turn-id="' + id + '"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  const article = panel.value?.querySelector('[data-turn-id="' + id + '"]')
+  const delivery = article?.querySelector('.exchange-delivery')
+  const target = delivery ?? article?.querySelector('.reply-content')
+  target?.scrollIntoView({ behavior: 'instant', block: delivery ? 'nearest' : 'start', inline: 'nearest' })
   state.revealTurnId = null
 }, { immediate: true, flush: 'post' })
 watch(() => props.exchange.turns.map(turn => [turn.id, turn.status]), (turns, previous) => {
   if (!expanded.value) return
   for (const [id, status] of turns) {
     if (status === 'pending' || !previous?.some(([oldId, oldStatus]) => oldId === id && oldStatus === 'pending')) continue
-    const box = panel.value?.querySelector('[data-turn-id="' + id + '"]')?.getBoundingClientRect()
-    if (box && (box.bottom <= 0 || box.top >= innerHeight))
+    const article = panel.value?.querySelector('[data-turn-id="' + id + '"]')
+    const box = article?.querySelector('.exchange-delivery')?.getBoundingClientRect()
+    if (state.revealTurnId !== id && box && (box.bottom <= 0 || box.top >= innerHeight))
       props.exchange.turns.find(turn => turn.id === id).deferDisplay = true
+    if (article?.querySelector('.stop-answer') === document.activeElement)
+      nextTick(() => (article.querySelector('.retry-answer') ?? panel.value?.querySelector('.exchange-toggle'))?.focus({ preventScroll: true }))
   }
 }, { flush: 'pre' })
-async function stop(turn) {
-  state.cancel(turn.id)
-  await nextTick()
-  panel.value?.querySelector('[data-turn-id="' + turn.id + '"] .retry-answer')?.focus({ preventScroll: true })
-}
+function stop(turn) { state.cancel(turn.id) }
 </script>
 
 <template>
   <section ref="panel" class="exchange-panel" :data-exchange-id="exchange.id" data-selection-controls>
-    <button class="btn btn-sm btn-outline-success text-start" type="button" :aria-expanded="expanded"
+    <button class="exchange-toggle btn btn-sm btn-outline-success text-start" type="button" :aria-expanded="expanded"
             :aria-controls="exchange.id" @click="toggle">
       <i class="bi me-1" :class="expanded ? 'bi-chevron-down' : 'bi-chevron-right'" aria-hidden="true"></i>
       <span class="fw-semibold">{{ expanded ? 'Hide' : 'Show' }} {{ subject }}</span>
@@ -57,7 +59,7 @@ async function stop(turn) {
         <div v-if="turn.status === 'pending' || turn.deferDisplay" class="exchange-delivery">
           <template v-if="turn.status === 'pending'">
             <span>Waiting for answer…</span>
-            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" @click="stop(turn)">Stop</button>
+            <button type="button" class="stop-answer btn btn-sm btn-outline-secondary ms-2" @click="stop(turn)">Stop</button>
           </template>
           <button v-else type="button" class="btn btn-link p-0" @click="turn.deferDisplay = false">
             {{ turn.status === 'ready' ? 'Show answer' : 'Show request error' }}

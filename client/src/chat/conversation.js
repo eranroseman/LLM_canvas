@@ -24,6 +24,7 @@ export function useConversation() {
     const controller = begin(turn.id)
     turn.status = 'pending'
     turn.error = ''
+    state.announcement = 'Waiting for follow-up ' + turn.number + ' (' + turn.action + ')…'
     try {
       const markdown = await postChat(payload, controller.signal)
       if (requests.get(turn.id) !== controller) return false
@@ -51,7 +52,8 @@ export function useConversation() {
     draft: '', followUpDrafts: {}, storageNotice: '', revealTurnId: null,
     draftFor(anchor) {
       const id = identity(anchor)
-      return state.followUpDrafts[id] ??= { question: '', includeGroup: false }
+      state.followUpDrafts[id] ??= { question: '', includeGroup: false }
+      return state.followUpDrafts[id]
     },
     cancel(turnId = 'main') {
       const controller = requests.get(turnId)
