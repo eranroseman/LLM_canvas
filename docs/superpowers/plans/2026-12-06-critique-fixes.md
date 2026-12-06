@@ -1,6 +1,6 @@
 # Critique Fixes Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Address all 18 critique findings while preserving selection, evidence scope, and the current interface.
 
@@ -54,7 +54,7 @@ Task order is 1 → 2 → 3 → 4, then verification. Tasks share files/interfac
 
 **Interfaces:** Consumes existing payloads/fixture routing. Produces `postChat(payload, signal?) → Promise<string>` with unchanged successful output, a 60,000ms deadline, and user-readable errors. The optional signal is an AbortSignal. Cancellation before/after fetch and while reading the body must reject; always clear timers/listeners. Preserve `chat.respond(index, message, status=200)` and add `chat.respondRaw(index, body, status=200)` plus `chat.fail(index)` for malformed-body/transport coverage; retain CORS handling. Clean abandoned routes during teardown without swallowing unrelated fixture errors.
 
-- [ ] **Step 1: Add failing request regressions.** Use browser-side module import and the existing routed API, not a mock of `postChat`. Test names and assertions:
+- [x] **Step 1: Add failing request regressions.** Use browser-side module import and the existing routed API, not a mock of `postChat`. Test names and assertions:
 
   | Test | Required assertions |
   |---|---|
@@ -63,10 +63,10 @@ Task order is 1 → 2 → 3 → 4, then verification. Tasks share files/interfac
   | `a stalled request ends after sixty seconds` | Install Playwright's clock, hold a request, advance 60,001ms, then `expect(result.message).toContain('too long')`; an already-aborted signal sends no request. |
 
   Change only the existing 503 assertion in `replies.spec.js` to the new human-readable recovery message.
-- [ ] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/requests.spec.js tests/replies.spec.js --workers=2 --reporter=line`. Expected: new assertions fail because cancellation/deadline/plain-language recovery are absent, with existing unrelated assertions still valid.
-- [ ] **Step 3: Implement `postChat(payload, signal?)`.** Use a local AbortController connected to the external signal plus a 60-second timer; distinguish stopped, timeout, connection, service, and invalid-answer failures. Preserve request URL, payload, and successful response behavior.
-- [ ] **Step 4: Verify GREEN.** Rerun the focused command, then the full suite. Expected: all pass; timers do not keep tests alive.
-- [ ] **Step 5: Commit only Task 1 files.** Suggested message: `fix: bound chat requests and explain failures`.
+- [x] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/requests.spec.js tests/replies.spec.js --workers=2 --reporter=line`. Expected: new assertions fail because cancellation/deadline/plain-language recovery are absent, with existing unrelated assertions still valid.
+- [x] **Step 3: Implement `postChat(payload, signal?)`.** Use a local AbortController connected to the external signal plus a 60-second timer; distinguish stopped, timeout, connection, service, and invalid-answer failures. Preserve request URL, payload, and successful response behavior.
+- [x] **Step 4: Verify GREEN.** Rerun the focused command, then the full suite. Expected: all pass; timers do not keep tests alive.
+- [x] **Step 5: Commit only Task 1 files.** Suggested message: `fix: bound chat requests and explain failures`.
 
 ### Task 2: Recover Conversations and Own Drafts — F4, F6, F7, F16
 
@@ -74,7 +74,7 @@ Task order is 1 → 2 → 3 → 4, then verification. Tasks share files/interfac
 
 **Interfaces:** Consumes Task 1 delivery. Produces the conversation/session interfaces above. `cancel()` aborts the main request; `cancel(turnId)` aborts that follow-up. `reset()` invalidates/aborts every request and clears saved conversation/drafts/exclusions. Main failures retain `draft`; existing Send retries it. Do not add a main retry-history abstraction.
 
-- [ ] **Step 1: Add failing recovery/race regressions.** Continue using the current fixture's real UI and intercepted responses. Where race state cannot yet be reached through the UI, import `useConversation` inside the browser and exercise the real reactive object. Add:
+- [x] **Step 1: Add failing recovery/race regressions.** Continue using the current fixture's real UI and intercepted responses. Where race state cannot yet be reached through the UI, import `useConversation` inside the browser and exercise the real reactive object. Add:
 
   | Test | Required assertions |
   |---|---|
@@ -85,13 +85,13 @@ Task order is 1 → 2 → 3 → 4, then verification. Tasks share files/interfac
   | `cancel and reset ignore late work and stale finally callbacks` | For this race test only, wrap browser fetch to ignore its supplied signal. Stop request A, start B, deliver A, and assert `expect(state.pending).toBe(true)` until B finishes. Reset during main/follow-up work, then deliver old responses; `expect(state.roots).toHaveLength(0)` and `expect(state.exchanges).toHaveLength(0)`. The persisted session also remains empty. Also run concurrent main/follow-up requests and assert stopping one leaves the other pending and able to complete. |
 
   Replace the existing “refresh starts fresh” expectation with restored sanitized content, preserving the Markdown/XSS assertions. New conversation, rather than reload, now starts fresh.
-- [ ] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/recovery.spec.js tests/replies.spec.js --workers=2 --reporter=line`. Expected: restoration/interface/race regressions fail for the missing behavior.
-- [ ] **Step 3: Implement storage, reconstruction, and state methods.** Store `{version:1, roots, exchanges, dismissedIds, draft, followUpDrafts, expandedExchangeId, pending, error}`. Roots retain `{id,question,markdown}`; turns retain IDs/numbers, anchors/actions/questions/scope and Markdown/status/error. Do not persist `revealTurnId` or transient DOM/visibility state. Preserve stable IDs and derive the next turn number from restored turns. Reparse all ready documents, rebuild every source and its original root, validate ancestry with dismissals temporarily empty, then restore dismissed IDs. Reject duplicate source IDs, impossible references, cyclic ancestry and invalid phrase ranges before passing them to recursive anchor lookup. Pending turns become failed/interrupted; never automatically resend.
+- [x] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/recovery.spec.js tests/replies.spec.js --workers=2 --reporter=line`. Expected: restoration/interface/race regressions fail for the missing behavior.
+- [x] **Step 3: Implement storage, reconstruction, and state methods.** Store `{version:1, roots, exchanges, dismissedIds, draft, followUpDrafts, expandedExchangeId, pending, error}`. Roots retain `{id,question,markdown}`; turns retain IDs/numbers, anchors/actions/questions/scope and Markdown/status/error. Do not persist `revealTurnId` or transient DOM/visibility state. Preserve stable IDs and derive the next turn number from restored turns. Reparse all ready documents, rebuild every source and its original root, validate ancestry with dismissals temporarily empty, then restore dismissed IDs. Reject duplicate source IDs, impossible references, cyclic ancestry and invalid phrase ranges before passing them to recursive anchor lookup. Pending turns become failed/interrupted; never automatically resend.
 
   Watch a plain persistence projection, not the entire cyclic reactive graph. Write draft changes before a reload can discard them. Handle invalid/full/blocked storage within the helper and surface an honest notice. Invalidate per-request identity tokens before abort/reset; check identity in success, catch, and finally. Announce main waiting/completion/errors with distinguishable messages. Clear a successful custom draft only if it still matches the submitted snapshot; do not clear drafts on Explain/More details.
-- [ ] **Step 4: Bind recovery UI.** Bind `#inputText` to `conversation.draft`, add browser-local save notice and New conversation, and reset the visual composer with state. Avoid automatic focus changes during restoration.
-- [ ] **Step 5: Verify GREEN.** Run the focused command and full suite; expect all pass, including existing dismissal, ancestry, delayed-display, and sanitization assertions.
-- [ ] **Step 6: Commit only Task 2 files.** Suggested message: `feat: recover the current conversation and drafts`.
+- [x] **Step 4: Bind recovery UI.** Bind `#inputText` to `conversation.draft`, add browser-local save notice and New conversation, and reset the visual composer with state. Avoid automatic focus changes during restoration.
+- [x] **Step 5: Verify GREEN.** Run the focused command and full suite; expect all pass, including existing dismissal, ancestry, delayed-display, and sanitization assertions.
+- [x] **Step 6: Commit only Task 2 files.** Suggested message: `feat: recover the current conversation and drafts`.
 
 ### Task 3: Fit Selection Composition and Explain Scope — F2, F7, F8, F11, F12, F14, F17
 
@@ -99,7 +99,7 @@ Task order is 1 → 2 → 3 → 4, then verification. Tasks share files/interfac
 
 **Interfaces:** Consumes Task 2 draft and send-result APIs; produces `selectionScope(state, anchor)` and uses it in both `buildSelectionRequest` and the scope UI. Keep current selection positioning, native text selection, expansion, focus restoration, and Escape semantics.
 
-- [ ] **Step 1: Add failing composer regressions.**
+- [x] **Step 1: Add failing composer regressions.**
 
   | Test | Required assertions |
   |---|---|
@@ -108,11 +108,11 @@ Task order is 1 → 2 → 3 → 4, then verification. Tasks share files/interfac
   | `scope preview matches eligible original group evidence` | For a four-paper table, label says `Include all 4 papers in this table`; after dismissal it says 3. Submit and `expect(post.active).toHaveLength(3)`. A nested-answer question names/counts the original table, not an answer-local list. A standalone paragraph has no manual group checkbox. Preserve automatic question-based fallback and header-group tests. |
 
   Update the existing exact checkbox copy lookup to match the new group-specific label; retain its payload and deferred-delivery assertions.
-- [ ] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/composer.spec.js tests/selection.spec.js tests/exchanges.spec.js --workers=2 --reporter=line`. Expected: new geometry/draft/scope assertions fail for recorded defects.
-- [ ] **Step 3: Implement shared scope and draft binding.** Resolve an exchange's original group exactly as existing request construction does. Use `activeEvidence`/`doc.eligible` so descendants and dismissed items are treated identically in label and payload. Count all included items, including the selection. Use `draftFor(anchor)` instead of wiping local text on every anchor change; preserve focus-return behavior after send.
-- [ ] **Step 4: Refine the existing popup.** Read Impeccable's craft floor immediately before edits. Give grid/form children `min-width:0`, constrain the editor to available width, and wrap scope/actions into rows. Use Bootstrap `form-control` and visible focus. Add adjacent exclusion scope copy and the evidence explanation: “Answers use this reply and any source passage you paste. Papers are not looked up automatically.” Invite pasting a passage in the custom-question field when needed; do not add source-attachment state. Enlarge coarse-pointer hit areas and associated cell/list padding without selector overlap. Keep `Not relevant`, Send, Cancel, Explain, and More details labels.
-- [ ] **Step 5: Verify GREEN.** Rerun the focused command and full suite. Expected: phone bounds and all existing selection/copy/keyboard/source-offset assertions pass.
-- [ ] **Step 6: Commit only Task 3 files.** Suggested message: `fix: fit selection composition and clarify its scope`.
+- [x] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/composer.spec.js tests/selection.spec.js tests/exchanges.spec.js --workers=2 --reporter=line`. Expected: new geometry/draft/scope assertions fail for recorded defects.
+- [x] **Step 3: Implement shared scope and draft binding.** Resolve an exchange's original group exactly as existing request construction does. Use `activeEvidence`/`doc.eligible` so descendants and dismissed items are treated identically in label and payload. Count all included items, including the selection. Use `draftFor(anchor)` instead of wiping local text on every anchor change; preserve focus-return behavior after send.
+- [x] **Step 4: Refine the existing popup.** Read Impeccable's craft floor immediately before edits. Give grid/form children `min-width:0`, constrain the editor to available width, and wrap scope/actions into rows. Use Bootstrap `form-control` and visible focus. Add adjacent exclusion scope copy and the evidence explanation: “Answers use this reply and any source passage you paste. Papers are not looked up automatically.” Invite pasting a passage in the custom-question field when needed; do not add source-attachment state. Enlarge coarse-pointer hit areas and associated cell/list padding without selector overlap. Keep `Not relevant`, Send, Cancel, Explain, and More details labels.
+- [x] **Step 5: Verify GREEN.** Rerun the focused command and full suite. Expected: phone bounds and all existing selection/copy/keyboard/source-offset assertions pass.
+- [x] **Step 6: Commit only Task 3 files.** Suggested message: `fix: fit selection composition and clarify its scope`.
 
 ### Task 4: Make Reading and Delivery Discoverable — F1, F3, F5, F8, F9, F10, F11, F13, F17, F18
 
@@ -120,7 +120,7 @@ Task order is 1 → 2 → 3 → 4, then verification. Tasks share files/interfac
 
 **Interfaces:** Consumes `draft`, `cancel(turnId?)`, existing pending-turn state, and reconstructed conversation. Table/exchange DOM keeps all existing `data-source-id`, `data-block-id`, `data-item-id`, turn IDs, rowspans and colspans.
 
-- [ ] **Step 1: Add failing usability regressions.**
+- [x] **Step 1: Add failing usability regressions.**
 
   | Test | Required assertions |
   |---|---|
@@ -130,13 +130,13 @@ Task order is 1 → 2 → 3 → 4, then verification. Tasks share files/interfac
   | `main requests expose waiting Stop and completion status` | Hold a main request; `expect(form).toHaveAttribute('aria-busy','true')`, waiting text is visible and announced. Stop retains the question and restores editing. Submit again; main completion changes the live-region message and the composer label becomes `Continue the conversation`. |
 
   Update existing previous-question label lookups to the stable continuation label or `#inputText`; replace brittle “last button” send helpers with the named Send button. Preserve exact payload assertions. Verify short copy/style refinements visually rather than creating tests that merely mirror literal markup.
-- [ ] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/usability.spec.js tests/replies.spec.js tests/drawing.spec.js tests/dismissal.spec.js --workers=2 --reporter=line`. Expected: new presentation/status assertions fail before fixes.
-- [ ] **Step 3: Implement table and reading presentation.** Read the craft floor. Wrap each rendered table, not all `.reply-content`, in an accessible scroll region with an adjacent cue shown for actual overflow. Keep `bodyChildren` span-boundary placement unchanged. Use readable cell minimums and normal word wrapping; bound inline exchange controls to the visible reading width even inside a wider table. Set prose to 65ch.
-- [ ] **Step 4: Implement discoverability and pending UI.** Add the empty-state sentence and relevant example prompt. Explain row circles, phrase highlighting, and mouse/pen drawing without claiming touch drawing. Add main waiting/Stop and per-turn Stop. Style Retry consistently and enlarge remaining coarse-pointer controls, including Undo. Excluded stubs say “Excluded from follow-ups in this conversation” with Undo.
+- [x] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/usability.spec.js tests/replies.spec.js tests/drawing.spec.js tests/dismissal.spec.js --workers=2 --reporter=line`. Expected: new presentation/status assertions fail before fixes.
+- [x] **Step 3: Implement table and reading presentation.** Read the craft floor. Wrap each rendered table, not all `.reply-content`, in an accessible scroll region with an adjacent cue shown for actual overflow. Keep `bodyChildren` span-boundary placement unchanged. Use readable cell minimums and normal word wrapping; bound inline exchange controls to the visible reading width even inside a wider table. Set prose to 65ch.
+- [x] **Step 4: Implement discoverability and pending UI.** Add the empty-state sentence and relevant example prompt. Explain row circles, phrase highlighting, and mouse/pen drawing without claiming touch drawing. Add main waiting/Stop and per-turn Stop. Style Retry consistently and enlarge remaining coarse-pointer controls, including Undo. Excluded stubs say “Excluded from follow-ups in this conversation” with Undo.
 
   Consume and clear `revealTurnId` in its owning exchange after DOM update, revealing that pending turn once using nearest scrolling without focus movement; never reveal on restoration, reopening, or later answer arrival. Before ready content expands, measure the existing pending slot; if the reader has scrolled it offscreen, set `deferDisplay` and leave compact Show answer feedback instead. Preserve the existing selection-based deferral too. Keep the single polite live region outside the busy composer. A compact source pending cue must not insert text into indexed source blocks: text would corrupt phrase offsets/copy/drawing. Use a nontext spinner with an accessible label; keep actual status text in the exchange/live region. Do not relocate exchange rows across spanning source cells.
-- [ ] **Step 5: Verify GREEN.** Run the focused command and full suite; expect all pass, particularly keyboard focus, repeated-phrase offsets, merged tables, drawing, nested dismissal and deferred arrival.
-- [ ] **Step 6: Commit only Task 4 files.** Suggested message: `fix: make selected replies readable and delivery visible`.
+- [x] **Step 5: Verify GREEN.** Run the focused command and full suite; expect all pass, particularly keyboard focus, repeated-phrase offsets, merged tables, drawing, nested dismissal and deferred arrival.
+- [x] **Step 6: Commit only Task 4 files.** Suggested message: `fix: make selected replies readable and delivery visible`.
 
 ### Task 5: Verify the Complete Change and Land It
 

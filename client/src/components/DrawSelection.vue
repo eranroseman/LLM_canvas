@@ -64,10 +64,10 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="mb-2 d-flex align-items-center gap-2">
-    <button type="button" class="btn btn-sm btn-outline-success" :aria-pressed="enabled" @click="toggle">Draw to select</button>
+  <div class="draw-selection mb-2 d-flex align-items-center gap-2">
+    <button type="button" class="btn btn-sm btn-outline-success flex-shrink-0" :aria-pressed="enabled" @click="toggle">Draw to select</button>
     <small role="status">
-      {{ enabled ? `Drawing on. ${hint || 'Circle a passage with a mouse or pen.'}` : 'Drag or touch and hold to highlight text.' }}
+      {{ enabled ? `Drawing on. ${hint || 'Circle a passage with a mouse or pen.'}` : 'Use a row or item circle to select it, or highlight text.' }}
     </small>
   </div>
   <Teleport to="body">

@@ -4,7 +4,7 @@ const nextQuestion = 'Which remaining papers used interviews?'
 
 async function ask(page, label, question) {
   await page.getByLabel(label, { exact: true }).fill(question)
-  await page.getByRole('button').last().click()
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
 }
 
 test('roots retain their source and scope the main composer', async ({ page, chat }) => {
@@ -14,12 +14,12 @@ test('roots retain their source and scope the main composer', async ({ page, cha
   expect(chat.posts[0]).toEqual({ text: originalQuestion })
   await expect(page.getByRole('table')).toBeVisible()
   await page.getByRole('textbox').fill(nextQuestion)
-  await page.getByRole('button').last().click()
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
   await chat.respond(1, table)
   expect(chat.posts[1]).toMatchObject({ kind: 'reply', originQuestion: originalQuestion })
   expect(chat.posts[1].active.filter(x => x.kind === 'row')).toHaveLength(4)
   await expect(page.getByRole('columnheader', { name: 'Venue' })).toHaveCount(2)
-  await expect(page.getByLabel(nextQuestion, { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Continue the conversation', { exact: true })).toBeVisible()
 })
 
 test('rendering preserves Markdown semantics through refresh', async ({ page, chat }) => {
@@ -60,7 +60,7 @@ test('nested list evidence retains its order and a failed send remains editable'
   await ask(page, 'What do you want to chat about?', originalQuestion)
   await chat.respond(0, '1. Parent **wording**\n   - Child wording\n2. Last item')
   await expect(page.getByRole('listitem')).toHaveCount(3)
-  const input = page.getByLabel(originalQuestion, { exact: true })
+  const input = page.getByLabel('Continue the conversation', { exact: true })
   await input.fill(nextQuestion)
   const send = page.getByRole('button', { name: 'Send', exact: true })
   await send.click()
@@ -83,7 +83,7 @@ test('table evidence follows logical columns across header and body spans', asyn
     <tr><td colspan="2">Unreported</td></tr></tbody></table>`)
   await expect(page.getByRole('rowheader', { name: 'A' })).toBeVisible()
   await expect(page.getByText('Review', { exact: true })).toHaveAttribute('scope', 'colgroup')
-  await ask(page, originalQuestion, nextQuestion)
+  await ask(page, 'Continue the conversation', nextQuestion)
   await chat.respond(1, 'Done')
   expect(chat.posts[1].active.map(row => row.cells)).toEqual([
     [{ label: 'Paper', value: 'A' }, { label: 'Review / Method', value: 'Survey' }, { label: 'Review / Venue', value: 'VIS' }],

@@ -11,6 +11,31 @@ export default defineComponent({
     const conversation = inject('conversation')
     const source = ref(null)
     const actions = ref(null)
+    const overflowing = ref(new Set())
+    const tables = new Map()
+    const tableObserver = new ResizeObserver(entries => {
+      for (const { target } of entries) {
+        const id = target.dataset.tableId
+        if (target.scrollWidth > target.clientWidth + 1) overflowing.value.add(id)
+        else overflowing.value.delete(id)
+      }
+    })
+    function tableRef(id, element) {
+      const previous = tables.get(id)
+      if (previous === element) return
+      if (previous) tableObserver.unobserve(previous)
+      if (element) { tables.set(id, element); tableObserver.observe(element) }
+      else tables.delete(id)
+    }
+    function pendingCue(id) {
+      const exchanges = conversation.exchanges.filter(exchange => exchange.anchorId === id)
+      if (!exchanges.length) return null
+      const pending = exchanges.some(exchange => exchange.turns.some(turn => turn.status === 'pending'))
+      // Reserve the cue's space after delivery so the source text does not reflow.
+      return h('span', { class: 'source-pending spinner-border spinner-border-sm ms-2',
+        style: { visibility: pending ? 'visible' : 'hidden' }, role: 'img',
+        'aria-label': pending ? 'Follow-up pending' : undefined, 'aria-hidden': pending ? undefined : 'true' })
+    }
     function capture() {
       const selection = window.getSelection()
       if (!selection?.rangeCount || selection.isCollapsed) return
@@ -25,7 +50,7 @@ export default defineComponent({
       conversation.keyboardBlock = null
     }
     onMounted(() => document.addEventListener('selectionchange', capture))
-    onBeforeUnmount(() => document.removeEventListener('selectionchange', capture))
+    onBeforeUnmount(() => { document.removeEventListener('selectionchange', capture); tableObserver.disconnect() })
     // Place full-width panels at the first row boundary free of spanning source cells.
     function bodyChildren(rows) {
       const children = []
@@ -66,7 +91,7 @@ export default defineComponent({
       if (node.itemId) attrs['data-item-id'] = node.itemId
       if (node.groupId) attrs['data-group-id'] = node.groupId
       if (item && conversation.dismissedIds.has(item.itemId)) {
-        const stub = [itemTitle(item) + ' · Excluded ', h('button', {
+        const stub = [itemTitle(item) + ' · Excluded from follow-ups in this conversation ', h('button', {
           type: 'button', class: 'btn btn-sm btn-link',
           onMousedown: event => event.preventDefault(),
           onClick: () => conversation.setDismissed(node.itemId, false),
@@ -78,12 +103,14 @@ export default defineComponent({
       }
       const selected = Boolean(item && conversation.selection?.itemId === item.itemId)
       const selector = item ? itemSelector(item, selected) : null
+      const anchorId = node.itemId ?? node.blockId
+      const cue = anchorId ? pendingCue(anchorId) : null
       const firstCell = node.tag === 'tr' && node.children.find(child => ['td', 'th'].includes(child.tag))
       const hasSelector = Boolean(rowSelector || (node.tag === 'li' && selector))
       const children = node.tag === 'tbody' ? bodyChildren(node.children)
-        : node.children.map(child => render(child, child === firstCell ? selector : null))
+        : node.children.map(child => render(child, child === firstCell && selector ? [selector, cue].filter(Boolean) : null))
       if (node.tag === 'li' && selector) children.unshift(selector)
-      if (rowSelector) children.push(rowSelector)
+      if (rowSelector) children.push(...rowSelector)
       if (selected || hasSelector) {
         attrs.class = [attrs.class, { 'selected-item': selected, 'item-selector-host': hasSelector }]
       }
@@ -98,8 +125,14 @@ export default defineComponent({
           },
         }))
       }
+      if (cue && node.tag !== 'tr') children.push(cue)
       const content = h(node.tag, attrs, children)
-      const anchorId = node.itemId ?? node.blockId
+      if (node.tag === 'table') return h('div', { class: 'table-region' }, [
+        overflowing.value.has(node.groupId) && h('p', { class: 'table-hint' }, 'Scroll sideways to read all columns.'),
+        h('div', { class: 'table-scroll', role: 'region', 'aria-label': 'Scrollable reply table',
+          'data-table-id': node.groupId, tabindex: overflowing.value.has(node.groupId) ? 0 : undefined,
+          ref: element => tableRef(node.groupId, element) }, [content]),
+      ])
       if (!anchorId) return content
       if (!node.itemId && props.doc.blocks.get(node.blockId)?.itemId) return content
       const after = [

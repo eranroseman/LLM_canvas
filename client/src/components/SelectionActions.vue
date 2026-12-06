@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
          :style="{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'}" />
     <section v-if="anchor || keyboard || candidate" ref="panel" data-selection-controls class="selection-actions"
              aria-label="Selection actions" tabindex="-1" :style="position">
-      <textarea v-if="keyboard && !composing" ref="editor" aria-label="Select passage" readonly
+      <textarea v-if="keyboard && !composing" ref="editor" class="form-control" aria-label="Select passage" readonly
                 :value="keyboard.text" @select="readKeyboard" @keyup="readKeyboard" />
       <output v-if="target" aria-label="Selected reference">{{ label }}</output>
       <output v-else-if="candidate && expansion" aria-label="Selected text">{{ candidate.quote }}</output>
@@ -200,7 +200,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-.select-block { position: absolute; opacity: 0; pointer-events: none; }
+.select-block { position: absolute; inset-block-start: 0; inset-inline-end: 0; opacity: 0; pointer-events: none; }
+.reply-content :is(td, th) > .select-block { inset-block-start: auto; inset-inline-end: auto; }
 .select-block:focus-visible { z-index: 2; opacity: 1; pointer-events: auto; background: white; color: #174b38; }
 .select-block::after { content: 'Select text'; }
 li.item-selector-host, .reply-content tbody tr[data-item-id] { position: relative; }

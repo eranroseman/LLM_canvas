@@ -1,9 +1,10 @@
 <script setup>
-import { computed, inject } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { locateAnchor } from '../chat/requests.js'
 import ReplyContent from './ReplyContent.js'
 const props = defineProps({ exchange: Object })
 const state = inject('conversation')
+const panel = ref(null)
 const visibleTurns = computed(() => props.exchange.turns.filter(turn => locateAnchor(state, turn.anchor)))
 const expanded = computed(() => state.expandedExchangeId === props.exchange.id)
 const subject = computed(() => props.exchange.turns[0].action === 'Explain' ? 'explanation' : 'follow-up')
@@ -19,10 +20,31 @@ function toggle() {
   if (expanded.value) state.expandedExchangeId = null
   else state.openExchange(props.exchange)
 }
+watch(() => state.revealTurnId, async id => {
+  if (!props.exchange.turns.some(turn => turn.id === id)) return
+  await nextTick()
+  if (state.revealTurnId !== id) return
+  panel.value?.querySelector('[data-turn-id="' + id + '"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  state.revealTurnId = null
+}, { immediate: true, flush: 'post' })
+watch(() => props.exchange.turns.map(turn => [turn.id, turn.status]), (turns, previous) => {
+  if (!expanded.value) return
+  for (const [id, status] of turns) {
+    if (status === 'pending' || !previous?.some(([oldId, oldStatus]) => oldId === id && oldStatus === 'pending')) continue
+    const box = panel.value?.querySelector('[data-turn-id="' + id + '"]')?.getBoundingClientRect()
+    if (box && (box.bottom <= 0 || box.top >= innerHeight))
+      props.exchange.turns.find(turn => turn.id === id).deferDisplay = true
+  }
+}, { flush: 'pre' })
+async function stop(turn) {
+  state.cancel(turn.id)
+  await nextTick()
+  panel.value?.querySelector('[data-turn-id="' + turn.id + '"] .retry-answer')?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
-  <section class="exchange-panel" :data-exchange-id="exchange.id" data-selection-controls>
+  <section ref="panel" class="exchange-panel" :data-exchange-id="exchange.id" data-selection-controls>
     <button class="btn btn-sm btn-outline-success text-start" type="button" :aria-expanded="expanded"
             :aria-controls="exchange.id" @click="toggle">
       <i class="bi me-1" :class="expanded ? 'bi-chevron-down' : 'bi-chevron-right'" aria-hidden="true"></i>
@@ -33,21 +55,25 @@ function toggle() {
       <article v-for="turn in expanded ? visibleTurns : []" :key="turn.id" class="exchange-turn" :data-turn-id="turn.id">
         <strong class="exchange-question">{{ turn.question ?? turn.action }}</strong>
         <div v-if="turn.status === 'pending' || turn.deferDisplay" class="exchange-delivery">
-          <span v-if="turn.status === 'pending'">Waiting for answer…</span>
+          <template v-if="turn.status === 'pending'">
+            <span>Waiting for answer…</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" @click="stop(turn)">Stop</button>
+          </template>
           <button v-else type="button" class="btn btn-link p-0" @click="turn.deferDisplay = false">
             {{ turn.status === 'ready' ? 'Show answer' : 'Show request error' }}
           </button>
         </div>
         <ReplyContent v-else-if="turn.doc" :doc="turn.doc" />
-        <div v-else>{{ turn.error }} <button type="button" @click="state.retry(turn.id)">Retry</button></div>
+        <div v-else>{{ turn.error }} <button type="button" class="retry-answer btn btn-sm btn-outline-success" @click="state.retry(turn.id)">Retry</button></div>
       </article>
     </div>
   </section>
 </template>
 
 <style>
-.exchange-panel { margin-block: .5rem; }
+.exchange-panel { margin-block: .5rem; max-inline-size: min(52rem, calc(100vw - 6rem)); }
+.exchange-panel > button { max-width: 100%; overflow-wrap: anywhere; }
 .exchange-turn { margin-block: .75rem; border-inline-start: 3px solid #c8ddd1; padding-inline-start: .85rem; }
-.exchange-delivery { height: 2rem; }
+.exchange-delivery { min-height: 2.75rem; display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
 .exchange-question { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
