@@ -1,6 +1,7 @@
 import { test, expect, table } from './fixture.js'
 
 async function select(block, quote, last = false) {
+  await block.scrollIntoViewIfNeeded()
   await block.evaluate((element, {quote, last}) => {
     const text = element.firstChild
     const start = last ? text.data.lastIndexOf(quote) : text.data.indexOf(quote)

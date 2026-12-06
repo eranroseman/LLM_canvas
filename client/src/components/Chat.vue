@@ -1,20 +1,20 @@
 <script setup>
-import { provide, ref } from 'vue'
+import { provide } from 'vue'
 import DrawSelection from './DrawSelection.vue'
 import ReplyContent from './ReplyContent.js'
 import { useConversation } from '../chat/conversation.js'
 
 const conversation = useConversation()
 provide('conversation', conversation)
-const inputText = ref('')
-
-async function submit() {
-  if (await conversation.send(inputText.value)) inputText.value = ''
-}
+function submit() { conversation.send(conversation.draft) }
 </script>
 
 <template>
   <main class="chat mx-auto">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <small class="session-notice">{{ conversation.storageNotice }}</small>
+      <button v-if="conversation.roots.length || conversation.draft || conversation.pending" class="btn btn-sm btn-outline-secondary" type="button" @click="conversation.reset()">New conversation</button>
+    </div>
     <DrawSelection v-if="conversation.roots.length" />
     <article v-for="root in conversation.roots" :key="root.id" class="card shadow-sm p-3 p-md-4 mb-4">
       <h2 class="h5 mb-3">{{ root.question }}</h2>
@@ -24,8 +24,8 @@ async function submit() {
     <form class="card shadow-sm p-3 p-md-4" @submit.prevent="submit">
       <label for="inputText" class="form-label">{{ conversation.roots.at(-1)?.question ?? 'What do you want to chat about?' }}</label>
       <div class="d-flex gap-2">
-        <textarea rows="1" @keydown.enter.exact="event => { if (!event.isComposing) { event.preventDefault(); submit() } }" id="inputText" v-model="inputText" class="form-control" placeholder="Type something..." :readonly="conversation.pending" />
-        <button class="btn btn-success" aria-label="Send" :disabled="conversation.pending || !inputText.trim()">
+        <textarea rows="1" @keydown.enter.exact="event => { if (!event.isComposing) { event.preventDefault(); submit() } }" id="inputText" v-model="conversation.draft" class="form-control" placeholder="Type something..." :readonly="conversation.pending" />
+        <button class="btn btn-success" aria-label="Send" :disabled="conversation.pending || !conversation.draft.trim()">
           <i class="bi bi-arrow-right" aria-hidden="true"></i>
         </button>
       </div>

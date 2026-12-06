@@ -22,7 +22,7 @@ test('roots retain their source and scope the main composer', async ({ page, cha
   await expect(page.getByLabel(nextQuestion, { exact: true })).toBeVisible()
 })
 
-test('rendering preserves Markdown semantics and refresh starts fresh', async ({ page, chat }) => {
+test('rendering preserves Markdown semantics through refresh', async ({ page, chat }) => {
   await page.goto('/')
   await ask(page, 'What do you want to chat about?', originalQuestion)
   await chat.respond(0, table + '\nA **summary**. <iframe title="example"></iframe>\n\n' +
@@ -32,7 +32,8 @@ test('rendering preserves Markdown semantics and refresh starts fresh', async ({
   await expect(page.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:5550100')
   await expect(page.getByText('Unsupported', { exact: true })).not.toHaveAttribute('href')
   await page.reload()
-  await expect(page.getByRole('table')).toHaveCount(0)
+  await expect(page.getByRole('table')).toHaveCount(1)
+  await expect(page.locator('article iframe')).toHaveCount(0)
 })
 
 test('citations keep bold text around an italic venue followed by punctuation', async ({ page, chat }) => {
