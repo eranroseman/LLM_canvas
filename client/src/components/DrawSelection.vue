@@ -17,7 +17,7 @@ function toggle() {
   clear()
   enabled.value = !enabled.value
   conversation.clearSelection()
-  hint.value = enabled.value ? 'Circle a passage to preview it.' : ''
+  hint.value = ''
 }
 function down(event) {
   if (!enabled.value || stroke || event.button !== 0 || !['mouse','pen'].includes(event.pointerType)) return
@@ -66,7 +66,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="mb-2 d-flex align-items-center gap-2">
     <button type="button" class="btn btn-sm btn-outline-success" :aria-pressed="enabled" @click="toggle">Draw to select</button>
-    <small role="status">{{ hint }}</small>
+    <small role="status">
+      {{ enabled ? `Drawing on. ${hint || 'Circle a passage with a mouse or pen.'}` : 'Drag or touch and hold to highlight text.' }}
+    </small>
   </div>
   <Teleport to="body">
     <svg v-if="points.length" class="draw-outline" aria-hidden="true">

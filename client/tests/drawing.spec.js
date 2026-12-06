@@ -116,7 +116,7 @@ test('the disclosure shows the first line and the expanded question preserves th
   await page.getByLabel('Follow-up question').fill(question)
   await page.getByRole('region',{name:'Selection actions'}).getByRole('button',{name:'Send'}).click()
   await chat.respond(1,'From the excerpt.')
-  await expect(page.locator('.exchange-panel button').first()).toHaveText('How were participants recruited?')
+  await expect(page.getByRole('button', {name:'Hide follow-up How were participants recruited?', exact:true})).toBeVisible()
   expect(await page.locator('.exchange-question').textContent()).toBe(question)
 })
 test('linked text can be circled without following the link', async ({page,chat}) => {

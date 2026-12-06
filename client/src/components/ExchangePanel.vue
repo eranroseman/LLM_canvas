@@ -6,6 +6,7 @@ const props = defineProps({ exchange: Object })
 const state = inject('conversation')
 const visibleTurns = computed(() => props.exchange.turns.filter(turn => locateAnchor(state, turn.anchor)))
 const expanded = computed(() => state.expandedExchangeId === props.exchange.id)
+const subject = computed(() => props.exchange.turns[0].action === 'Explain' ? 'explanation' : 'follow-up')
 const label = computed(() => {
   const target = locateAnchor(state, props.exchange.origin)?.target
   const full = props.exchange.origin.quote ?? props.exchange.turns[0].question ??
@@ -22,10 +23,14 @@ function toggle() {
 
 <template>
   <section class="exchange-panel" :data-exchange-id="exchange.id" data-selection-controls>
-    <button class="btn btn-sm btn-outline-success" type="button" :aria-expanded="expanded"
-            :aria-controls="exchange.id" @click="toggle">{{ label }}</button>
-    <div v-if="expanded" :id="exchange.id">
-      <article v-for="turn in visibleTurns" :key="turn.id" class="exchange-turn" :data-turn-id="turn.id">
+    <button class="btn btn-sm btn-outline-success text-start" type="button" :aria-expanded="expanded"
+            :aria-controls="exchange.id" @click="toggle">
+      <i class="bi me-1" :class="expanded ? 'bi-chevron-down' : 'bi-chevron-right'" aria-hidden="true"></i>
+      <span class="fw-semibold">{{ expanded ? 'Hide' : 'Show' }} {{ subject }}</span>
+      <span class="ms-1">{{ ' ' + label }}</span>
+    </button>
+    <div :id="exchange.id" :hidden="!expanded">
+      <article v-for="turn in expanded ? visibleTurns : []" :key="turn.id" class="exchange-turn" :data-turn-id="turn.id">
         <strong class="exchange-question">{{ turn.question ?? turn.action }}</strong>
         <div v-if="turn.status === 'pending' || turn.deferDisplay" class="exchange-delivery">
           <span v-if="turn.status === 'pending'">Waiting for answer…</span>

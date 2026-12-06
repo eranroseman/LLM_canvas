@@ -29,6 +29,28 @@ test('commands bind to each occurrence and reopening is local', async ({page, ch
   }
   expect(chat.posts).toHaveLength(3)
 })
+
+test('an explanation can be hidden while pending and shown without another request', async ({page, chat}) => {
+  await open(page, chat, table + '\n\nRead this passage.')
+  const passage = page.getByText('Read this passage.', {exact:true})
+  await select(passage, 'this passage')
+  await page.getByRole('button', {name:'Explain', exact:true}).click()
+  const hide = page.getByRole('button', {name:'Hide explanation this passage'})
+  await expect(hide).toHaveAttribute('aria-expanded', 'true')
+  await hide.click()
+  const show = page.getByRole('button', {name:'Show explanation this passage'})
+  await expect(show).toHaveAttribute('aria-expanded', 'false')
+  await expect(show).toBeFocused()
+  await chat.respond(1, 'Saved explanation.')
+  await expect(page.locator('[aria-live="polite"]')).toHaveText('Answer 1 received for Explain')
+  const answer = page.getByText('Saved explanation.', {exact:true})
+  await expect(answer).toBeHidden()
+  await show.press('Enter')
+  await expect(answer).toBeVisible()
+  await expect(hide).toBeFocused()
+  expect(chat.posts).toHaveLength(2)
+})
+
 test('custom question, older answer ancestry, and delayed delivery', async ({page,chat,context}) => {
   await open(page,chat,table)
   const cell = page.locator('tbody td[data-block-id]').nth(1)
