@@ -98,7 +98,7 @@ test('grouped questions, failed retry, and asynchronous slots stay in order', as
     await select(block,'First')
     await page.getByRole('button',{name:'Ask a question'}).click()
     await page.getByLabel('Follow-up question').fill(question)
-    if (question === 'Any evidence?') await page.getByLabel('Include surrounding items').check()
+    if (question === 'Any evidence?') await page.getByRole('checkbox', {name:/Include all/}).check()
     await page.getByLabel('Selection actions').getByRole('button',{name:'Send',exact:true}).click()
     await expect.poll(() => chat.posts.length).toBe(question === 'Any evidence?' ? 3 : 2)
   }

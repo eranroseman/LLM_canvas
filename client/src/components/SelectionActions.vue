@@ -1,12 +1,11 @@
 <script setup>
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { passageRange, resolveTarget } from '../chat/selection.js'
+import { selectionScope } from '../chat/requests.js'
 
 const props = defineProps({ doc: Object, source: Object })
 const conversation = inject('conversation')
 const composing = ref(false)
-const question = ref('')
-const includeGroup = ref(false)
 const composer = ref(null)
 const editor = ref(null)
 const panel = ref(null)
@@ -24,6 +23,15 @@ const candidate = computed(() => {
   return props.doc.items.has(pending?.anchor.itemId) ? pending : null
 })
 const target = computed(() => resolveTarget(anchor.value, props.doc, conversation.dismissedIds))
+const draft = computed(() => anchor.value ? conversation.draftFor(anchor.value) : null)
+const scope = computed(() => anchor.value && selectionScope(conversation, anchor.value))
+const scopeLabel = computed(() => {
+  const s = scope.value
+  if (!s) return ''
+  const paper = s.kind === 'row' && s.active.some(entry => entry.cells?.some(cell => /paper|title/i.test(cell.label)))
+  const noun = paper ? 'paper' : s.kind === 'row' ? 'row' : 'item'
+  return `Include all ${s.count} ${noun}${s.count === 1 ? '' : 's'} in ${s.fromExchange ? 'the original' : 'this'} ${s.kind === 'row' ? 'table' : 'list'}`
+})
 const label = computed(() => {
   const value = target.value
   return value?.quote ?? value?.text ?? value?.cells?.map(cell => cell.value).join(' · ')
@@ -32,8 +40,6 @@ const label = computed(() => {
 watch(anchor, () => {
   returnFocus = null
   composing.value = false
-  question.value = ''
-  includeGroup.value = false
 })
 async function ask() {
   composing.value = true
@@ -41,7 +47,8 @@ async function ask() {
   composer.value?.focus({ preventScroll: true })
 }
 function send(action) {
-  conversation.sendFollowUp(anchor.value, action, composing.value ? question.value : undefined, includeGroup.value)
+  conversation.sendFollowUp(anchor.value, action, composing.value ? draft.value.question : undefined,
+    Boolean(composing.value && scope.value && draft.value.includeGroup))
   if (!conversation.selection) restoreFocus()
 }
 function readKeyboard() {
@@ -170,20 +177,24 @@ onBeforeUnmount(() => {
       <button v-if="expansion && !composing" type="button" class="btn btn-sm btn-outline-success" @click="expand">
         {{ expansion.kind === 'row' ? 'Use whole row' : 'Use whole item' }}
       </button>
-      <template v-if="target && !composing">
+      <div v-if="target && !composing" class="selection-buttons">
         <button type="button" class="btn btn-sm btn-success" @click="send(target.kind === 'phrase' ? 'Explain' : 'More details')">
           {{ target.kind === 'phrase' ? 'Explain' : 'More details' }}
         </button>
         <button v-if="target.itemId" type="button" class="btn btn-sm btn-outline-secondary"
                 @click="conversation.setDismissed(target.itemId, true)">Not relevant</button>
         <button type="button" class="btn btn-sm btn-outline-success" @click="ask">Ask a question</button>
-      </template>
+      </div>
+      <small v-if="target?.itemId && !composing" class="selection-hint">Not relevant excludes this item from future follow-ups in this conversation. You can undo it.</small>
       <form v-if="target && composing" @submit.prevent="send('Ask a question')">
-        <textarea ref="composer" v-model="question" aria-label="Follow-up question" rows="3" />
-        <label><input v-model="includeGroup" type="checkbox"> Include surrounding items</label>
-        <button class="btn btn-sm btn-success" :disabled="!question.trim()">Send</button>
-        <button class="btn btn-sm btn-light" type="button" @click="composing = false">Cancel</button>
+        <textarea ref="composer" v-model="draft.question" class="form-control" aria-label="Follow-up question" rows="3" placeholder="Ask about this selection, or paste a source passage…" />
+        <label v-if="scope" class="scope-choice"><input v-model="draft.includeGroup" type="checkbox"> <span>{{ scopeLabel }}</span></label>
+        <div class="selection-buttons mt-2">
+          <button class="btn btn-sm btn-success" :disabled="!draft.question.trim()">Send</button>
+          <button class="btn btn-sm btn-light" type="button" @click="composing = false">Cancel</button>
+        </div>
       </form>
+      <small v-if="target" class="selection-hint">Answers use this reply and any source passage you paste. Papers are not looked up automatically.</small>
     </section>
   </Teleport>
 </template>
@@ -209,10 +220,27 @@ ul > li.item-selector-host > .item-selector { inset-inline-start: -1.875rem; }
 .selected-item { background: #e1f1e6; outline: 2px solid #579773; outline-offset: -2px; }
 .passage-highlight { position: fixed; pointer-events: none; background: rgb(49 147 82 / 22%); z-index: 2; }
 .selection-actions { position: fixed; z-index: 5; display: grid; gap: .45rem; justify-items: start;
-  width: max-content; max-width: min(30rem, calc(100vw - 16px)); max-height: 50vh; overflow: auto;
+  width: min(30rem, calc(100vw - 16px)); max-width: calc(100vw - 16px); max-height: 60vh; overflow: auto;
   padding: .65rem; border: 1px solid #b5cabe; border-radius: .5rem; background: white;
   box-shadow: 0 .15rem .6rem #1d382326; }
 .selection-actions output { font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap;
   max-height: 6em; overflow: auto; }
-.selection-actions textarea { max-width: 100%; width: 24rem; }
+.selection-actions > *, .selection-actions form { min-width: 0; max-width: 100%; }
+.selection-actions form, .selection-actions textarea { width: 100%; }
+.selection-actions textarea { min-width: 0; }
+.selection-actions output { width: 100%; }
+.selection-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.scope-choice { display: flex; align-items: center; gap: .5rem; margin-block-start: .5rem; }
+.scope-choice input { flex: 0 0 auto; }
+.selection-hint { color: #40584a; line-height: 1.4; }
+@media (pointer: coarse) {
+  .item-selector { width: 2.75rem; height: 2.75rem; }
+  .reply-content :is(td, th).item-selector-host { padding-inline-start: 3.25rem; }
+  .reply-content :is(td, th) { padding-block: .85rem; }
+  li.item-selector-host { min-block-size: 2.75rem; padding-inline-start: 3rem; }
+  .reply-content ul { padding-inline-start: 3rem; }
+  ul > li.item-selector-host { padding-inline-start: 0; }
+  ul > li.item-selector-host > .item-selector { inset-inline-start: -2.875rem; }
+  .selection-actions .btn, .scope-choice { min-height: 2.75rem; min-width: 2.75rem; }
+}
 </style>

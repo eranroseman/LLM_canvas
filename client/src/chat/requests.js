@@ -8,6 +8,18 @@ export function locateAnchor(state, anchor) {
   return target && { ...source, target }
 }
 
+export function selectionScope(state, anchor) {
+  const source = locateAnchor(state, anchor)
+  const origin = source?.exchange ? locateAnchor(state, source.exchange.origin) : source
+  if (!origin) return null
+  const itemId = origin.target.itemId ?? origin.target.owner?.itemId
+  const groupId = origin.doc.blocks.get(origin.target.blockId)?.groupId ?? origin.doc.items.get(itemId)?.groupId
+  if (!groupId) return null
+  const active = activeEvidence(origin.doc, state.dismissedIds, groupId)
+  const kind = active.find(entry => ['row', 'item'].includes(entry.kind))?.kind
+  return kind ? { groupId, kind, active, count: active.length, fromExchange: Boolean(source.turn) } : null
+}
+
 export function buildSelectionRequest(state, anchor, action, question, includeGroup = false) {
   const source = locateAnchor(state, anchor)
   if (!source || (source.turn && !locateAnchor(state, source.turn.anchor))) return null
@@ -21,9 +33,7 @@ export function buildSelectionRequest(state, anchor, action, question, includeGr
   if (!origin) return null
   if (turn) payload.parent = { origin: origin.target, question: turn.question ?? turn.action }
   if (includeGroup || /\b(?:remaining|other)\s+(?:papers?|rows?|items?|entries)|\bcompare\s+(?:these|the|those)\s+(?:items?|rows?|papers?)/i.test(question ?? '')) {
-    const itemId = origin.target.itemId ?? origin.target.owner?.itemId
-    const groupId = origin.doc.blocks.get(origin.target.blockId)?.groupId ?? origin.doc.items.get(itemId)?.groupId
-    payload.active = activeEvidence(origin.doc, state.dismissedIds, groupId)
+    payload.active = selectionScope(state, anchor)?.active ?? activeEvidence(origin.doc, state.dismissedIds)
   }
   return payload
 }
