@@ -65,7 +65,7 @@ test('nested list evidence retains its order and a failed send remains editable'
   await send.click()
   await expect(send).toBeDisabled()
   await chat.respond(1, 'Unavailable', 503)
-  await expect(page.getByRole('alert')).toContainText('503')
+  await expect(page.getByRole('alert')).toContainText('unavailable')
   await expect(input).toHaveValue(nextQuestion)
   await expect(input).toBeEditable()
   expect(chat.posts[1].active.map(entry => entry.text)).toEqual(['Parent wording', 'Child wording', 'Last item'])

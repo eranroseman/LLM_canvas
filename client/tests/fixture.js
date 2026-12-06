@@ -18,15 +18,26 @@ export const test = base.extend({
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
       posts.push(route.request().postDataJSON())
       const response = await new Promise(resolve => pending.push(resolve))
-      await route.fulfill({ headers, contentType: 'application/json', ...response })
+      if (!response) return
+      try {
+        if (response.abort) await route.abort()
+        else await route.fulfill({ headers, contentType: 'application/json', ...response })
+      } catch (error) {
+        if (!page.isClosed() && !route.request().failure()) throw error
+      }
     })
+    async function respond(index, response) {
+      await expect.poll(() => Boolean(pending[index])).toBe(true)
+      pending[index](response)
+    }
     await use({
       posts,
-      async respond(index, message, status = 200) {
-        await expect.poll(() => Boolean(pending[index])).toBe(true)
-        pending[index]({ status, body: JSON.stringify({ message }) })
-      },
+      respond: (index, message, status = 200) => respond(index, { status, body: JSON.stringify({ message }) }),
+      respondRaw: (index, body, status = 200) => respond(index, { status, body }),
+      fail: index => respond(index, { abort: true }),
     })
+    for (const resolve of pending) resolve(null)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
   },
 })
 export { expect }

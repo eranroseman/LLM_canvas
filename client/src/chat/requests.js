@@ -35,14 +35,42 @@ export function activeEvidence(doc, dismissedIds, groupId) {
   }).map(entry => doc.eligible(entry, dismissedIds)).filter(Boolean)
 }
 
-export async function postChat(payload) {
-  const response = await fetch('http://localhost:5001/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+export async function postChat(payload, signal) {
+  const controller = new AbortController()
+  const stop = () => controller.abort()
+  let timedOut = false
+  const cancelled = new Promise((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(new Error(timedOut
+      ? 'The answer service took too long. Your question is kept; try again.'
+      : 'Request stopped. Your question is kept; you can try again.')), { once: true })
   })
-  if (!response.ok) throw new Error('The chat request failed (' + response.status + ').')
-  const { message } = await response.json()
-  if (typeof message !== 'string' || !message.trim()) throw new Error('The response was empty.')
-  return message
+  signal?.addEventListener('abort', stop, { once: true })
+  const timer = setTimeout(() => { timedOut = true; stop() }, 60_000)
+  if (signal?.aborted) stop()
+  async function request() {
+    let response
+    try {
+      response = await fetch('http://localhost:5001/api/chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload), signal: controller.signal,
+      })
+    } catch {
+      throw new Error('Could not connect to the answer service. Your question is kept; try again.')
+    }
+    if (!response.ok) throw new Error('The answer service is unavailable. Your question is kept; try again.')
+    let data
+    try { data = await response.json() } catch {
+      throw new Error('The service sent an unreadable answer. Your question is kept; try again.')
+    }
+    if (typeof data?.message !== 'string' || !data.message.trim())
+      throw new Error('The service sent an empty answer. Your question is kept; try again.')
+    return data.message
+  }
+  try {
+    if (controller.signal.aborted) return await cancelled
+    return await Promise.race([cancelled, request()])
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', stop)
+  }
 }
