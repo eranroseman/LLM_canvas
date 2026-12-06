@@ -2,7 +2,7 @@
 
 **Design for review · December 3, 2026**
 
-A reader comparing papers in a chat reply should be able to ask about one paper, inspect the answer, and resume reading at the same row. The prototype works on live Markdown replies. The paper table in the assignment provides a repeatable example for evaluation. [Project brief](../../lecture-21-assignment-3.md) · [Research survey](../../research/2026-12-01-selectable-llm-responses-survey.md) · [Domain glossary](../../../CONTEXT.md)
+A reader comparing papers in a chat reply should be able to ask about one paper, inspect the answer, and resume reading at the same row. The prototype works on live Markdown replies. The paper table in the assignment provides a repeatable example for evaluation. [Project brief](../../lecture-21-assignment-3.md) · [Research survey](../../research/2026-12-01-selectable-llm-responses-survey.md) · [Domain glossary](../../../GLOSSARY.md)
 
 ## A reader’s first follow-up
 

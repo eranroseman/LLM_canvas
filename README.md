@@ -1,36 +1,66 @@
-# SETUP
+# LLM Canvas
 
-This is a simple website with a client and server side. To install:
+LLM Canvas is a Vue client and Flask server for asking follow-up questions about selected parts of an LLM reply.
 
-1. Clone the repo: `git clone https://github.com/tonmoycsedu/LLM_summarizer.git`
-2. Go to the folder: `cd LLM_summarizer`
+## Repository layout
 
+- `client/` — Vue 3 application served by Vite.
+- `server/` — Flask API that forwards chat requests through the Kilo OpenAI-compatible gateway.
+- `GLOSSARY.md` — canonical domain vocabulary.
+- `docs/adr/` — recorded architecture decisions.
+
+## Requirements
+
+- Python 3
+- Node.js and npm
+- A Kilo gateway API key
 
 ## Server setup
-This project contains a python server for contacting the Gemini API.
 
-1. Go to the server folder: `cd server`
-2. Remove the venv folder under the server folder.
-3. Follow either step 3 or step 4.  
-   a. create a virtual environment: `python -m venv venv`.  
-   b. Activate the virtual environment:     
-      `source venv/bin/activate` (#macOS / Linux) or  
-      `venv\Scripts\activate` (# Windows)  
-   c. Install packages: `pip install -r requirements.txt`
-7. Get a Kilo gateway API key, its OpenAI-compatible base URL, and a model id.
-8. Set these environment variables (macOS/Linux example):  
-   `export KILO_API_KEY="your_actual_api_key_here"`  
-   `export KILO_BASE_URL="your_kilo_base_url_here"`  
-   `export KILO_MODEL="your_model_id_here"`  
-   Windows (PowerShell): `$env:KILO_API_KEY="..."`, `$env:KILO_BASE_URL="..."`, `$env:KILO_MODEL="..."`
-9. Run the server: `python app.py`. This should start the server in `http://127.0.0.1:5001`
+From the repository root:
+
+```sh
+cd server
+python -m venv venv
+source venv/bin/activate        # macOS/Linux
+# venv\\Scripts\\activate       # Windows PowerShell
+pip install -r requirements.txt
+```
+
+Configure the gateway credentials before starting the server:
+
+```sh
+export KILO_API_KEY="your_api_key"
+export KILO_BASE_URL="https://ai-gateway.kilo.ai/api/v1"  # optional
+export KILO_MODEL="deepseek/deepseek-v4-flash"            # optional
+python app.py
+```
+
+The API listens on `http://127.0.0.1:5001`.
 
 ## Client setup
-This is Vue.js app. To install, do the following,
 
-1. Open a terminal in the `client` folder.
-2. Run `npm install`
-3. Run `npm run dev`
-4. You should see the follwoing website if you go to: `http://localhost:5173/`
+In a second terminal, from the repository root:
 
-<img width="1434" height="529" alt="Screenshot 2025-10-08 at 12 49 19 AM" src="https://github.com/user-attachments/assets/4c42d0de-fc9e-42ce-ad09-934c323f1be1" />
+```sh
+cd client
+npm install
+npm run dev
+```
+
+Open the Vite URL shown in the terminal, usually `http://localhost:5173/`.
+
+## Build and test
+
+```sh
+cd client
+npm run build
+npm test
+```
+
+`npm test` runs the Playwright test suite. The server tests can be run with:
+
+```sh
+cd server
+venv/bin/python -m unittest discover -s tests
+```

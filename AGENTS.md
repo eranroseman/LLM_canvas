@@ -1,8 +1,20 @@
-## Agent skills
+# Agent instructions
+
+## Before changing the repository
+
+- Read [`GLOSSARY.md`](GLOSSARY.md) before naming domain concepts.
+- Read the ADRs in [`docs/adr/`](docs/adr/) that cover the area being changed.
+- Read the relevant guidance in [`docs/agents/`](docs/agents/) before using GitHub Issues or changing domain documentation.
+
+## Completion
+
+Run the narrowest relevant tests, inspect the final diff, and report any check that could not run.
+
+## Repository conventions
 
 ### Git
 
-Merge back to main locally and push main to origin in the same motion. Fetch before claiming something is absent from origin.
+Before claiming something is absent from origin, fetch first. When a change is ready to land, merge it back to `main` locally and push `main` to `origin` in the same motion.
 
 ### Issue tracker
 
@@ -14,4 +26,4 @@ Default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-huma
 
 ### Domain docs
 
-Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+This is a single-context repository: [`GLOSSARY.md`](GLOSSARY.md) and [`docs/adr/`](docs/adr/) are the authoritative domain documents. Follow [`docs/agents/domain.md`](docs/agents/domain.md) when changing terminology or decisions.
