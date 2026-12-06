@@ -50,6 +50,16 @@ npm run dev
 
 Open the Vite URL shown in the terminal, usually `http://localhost:5173/`.
 
+## Start both together
+
+After installing the server and client dependencies and exporting `KILO_API_KEY`, run from the repository root on macOS/Linux:
+
+```sh
+./dev.py
+```
+
+This starts the API on `http://127.0.0.1:5001` and the client on `http://127.0.0.1:5173`. It uses `server/venv/bin/python` when available, otherwise the Python running the script. Press Ctrl+C to stop both; if either service exits, the other stops too.
+
 ## Build and test
 
 ```sh
@@ -63,4 +73,10 @@ npm test
 ```sh
 cd server
 venv/bin/python -m unittest discover -s tests
+```
+
+Test the combined launcher from the repository root with:
+
+```sh
+python3 -m unittest discover -s tests
 ```
