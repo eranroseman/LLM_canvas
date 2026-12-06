@@ -31,7 +31,7 @@ Make reading and selecting an LLM reply, asking about the selection, and finding
 | F11 | Keep “Not relevant” and Undo, with adjacent copy explaining exclusion from future follow-ups in this conversation. The excluded stub repeats that scope. |
 | F12 | Scope controls name/count the actual eligible original table/list items, including the selected item. Counts exclude dismissed items and match the request payload. For nested answers, name the original group. Hide the manual control when no concrete group exists; preserve existing automatic question-based scope behavior. |
 | F13 | Guidance teaches row/item circles and phrase highlighting. Mouse/pen drawing guidance does not imply touch drawing. |
-| F14 | Explain that answers use this reply and any supplied source passages, and that paper lookup is not automatic. Do not promise access to unavailable source passages. |
+| F14 | Explain that answers use this reply and any source passage pasted into a custom question, and that paper lookup is not automatic. There is no separate source-attachment/availability field; do not invent one or promise access to unavailable passages. |
 | F15 | Network, service, timeout, empty-response, and cancellation messages explain recovery in plain language. Keep the question. Follow-ups retain Retry; main failures use the existing editable composer and Send. |
 | F16 | Main and follow-up pending requests expose Stop. Abort the client request and impose a 60-second deadline. Stopped, timed-out, superseded, or reset requests cannot append late answers or unlock a newer request. Stopping a client request makes no claim about stopping upstream model computation. |
 | F17 | Follow-up textarea and Retry use the established Bootstrap input/button treatment with visible focus. |
