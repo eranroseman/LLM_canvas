@@ -12,6 +12,7 @@ const editor = ref(null)
 const panel = ref(null)
 const rects = ref([])
 const position = ref({})
+let returnFocus = null
 const keyboard = computed(() => props.doc.blocks.get(conversation.keyboardBlock))
 const anchor = computed(() => {
   const selected = conversation.selection
@@ -29,6 +30,7 @@ const label = computed(() => {
 })
 
 watch(anchor, () => {
+  returnFocus = null
   composing.value = false
   question.value = ''
   includeGroup.value = false
@@ -40,6 +42,7 @@ async function ask() {
 }
 function send(action) {
   conversation.sendFollowUp(anchor.value, action, composing.value ? question.value : undefined, includeGroup.value)
+  if (!conversation.selection) restoreFocus()
 }
 function readKeyboard() {
   const { selectionStart: start, selectionEnd: end, value } = editor.value
@@ -54,7 +57,17 @@ function expand() {
   conversation.selection = { kind, itemId }
   conversation.keyboardBlock = null
   window.getSelection()?.removeAllRanges()
-  nextTick(() => panel.value?.focus({ preventScroll: true }))
+  focusPanel()
+}
+async function focusPanel(trigger = null) {
+  await nextTick()
+  returnFocus = trigger
+  panel.value?.focus({ preventScroll: true })
+}
+defineExpose({ focusPanel })
+
+function restoreFocus() {
+  if (panel.value?.contains(document.activeElement)) returnFocus?.focus({ preventScroll: true })
 }
 
 function layout() {
@@ -72,12 +85,16 @@ function layout() {
     width: Math.max(0, Math.min(box.right, sourceBox.right) - Math.max(box.left, sourceBox.left)),
     height: Math.max(0, Math.min(box.bottom, sourceBox.bottom) - Math.max(box.top, sourceBox.top)),
   }))
-  const box = boxes.at(-1) ?? element.getBoundingClientRect()
+  const selector = selection?.itemId && element.querySelector('.item-selector[aria-pressed="true"]')
+  const box = boxes.at(-1) ?? (selector || element).getBoundingClientRect()
+  const left = Math.max(8, selector ? box.right + 6 : box.left)
+  const available = innerWidth - left - 8
+  panel.value.style.maxWidth = selector && available >= 160 ? `min(30rem, ${available}px)` : ''
   const { width, height } = panel.value.getBoundingClientRect()
   const below = box.bottom + 6
   const top = below + height <= innerHeight ? below : box.top - height - 6
   position.value = {
-    left: Math.max(8, Math.min(box.left, innerWidth - width - 8)) + 'px',
+    left: Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px',
     top: Math.max(8, Math.min(top, innerHeight - height - 8)) + 'px',
     visibility: box.bottom < 0 || box.top > innerHeight ? 'hidden' : 'visible',
   }
@@ -111,14 +128,16 @@ function outsideClick(event) {
   outsidePress = null
   if (!press || !panel.value || panel.value.contains(event.target) || press.selection !== conversation.selection) return
   if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) return
-  if (event.target.closest('[data-selection-controls] button')) return
+  if (event.target.closest('button[data-selection-controls], [data-selection-controls] button')) return
   // A drag or double-click can finish with a click and a new native selection.
   const native = window.getSelection()
   if (!native.isCollapsed && props.source?.contains(native.anchorNode) && props.source.contains(event.target)) return
   conversation.clearSelection()
 }
 function escape(event) {
-  if (panel.value && event.key === 'Escape' && !event.isComposing) conversation.clearSelection()
+  if (!panel.value || event.key !== 'Escape' || event.isComposing) return
+  restoreFocus()
+  conversation.clearSelection()
 }
 onMounted(() => {
   document.addEventListener('pointerdown', recordPress, true)
@@ -173,6 +192,20 @@ onBeforeUnmount(() => {
 .select-block { position: absolute; opacity: 0; pointer-events: none; }
 .select-block:focus-visible { z-index: 2; opacity: 1; pointer-events: auto; background: white; color: #174b38; }
 .select-block::after { content: 'Select text'; }
+li.item-selector-host, .reply-content tbody tr[data-item-id] { position: relative; }
+.reply-content :is(td, th).item-selector-host { padding-inline-start: 2.25rem; }
+li.item-selector-host { min-block-size: 1.75rem; padding-inline-start: 2rem; }
+ul > li.item-selector-host { padding-inline-start: 0; }
+ul > li.item-selector-host::marker { color: transparent; }
+ul > li.item-selector-host > .item-selector { inset-inline-start: -1.875rem; }
+.item-selector { position: absolute; inset-block-start: .05rem; inset-inline-start: .125rem;
+  display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; cursor: pointer;
+  color: #256845; background: transparent; border: 0; border-radius: 50%; }
+:is(td, th) > .item-selector { inset-block-start: .5rem; }
+.item-selector::before { content: ''; width: .9rem; height: .9rem; border: 2px solid currentColor; border-radius: 50%; }
+.item-selector:hover { background: #e1f1e6; }
+.item-selector:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.item-selector[aria-pressed=true]::before { background: currentColor; box-shadow: inset 0 0 0 2px white; }
 .selected-item { background: #e1f1e6; outline: 2px solid #579773; outline-offset: -2px; }
 .passage-highlight { position: fixed; pointer-events: none; background: rgb(49 147 82 / 22%); z-index: 2; }
 .selection-actions { position: fixed; z-index: 5; display: grid; gap: .45rem; justify-items: start;

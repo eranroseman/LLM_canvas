@@ -107,7 +107,7 @@ test('Tab to an offscreen source opens a focused selectable passage', async ({pa
 })
 test('the disclosure shows the first line and the expanded question preserves the excerpt', async ({page,chat}) => {
   await open(page,chat)
-  await page.locator('tbody td').first().getByRole('button').focus()
+  await page.locator('tbody td').first().getByRole('button',{name:'Select text'}).focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('Control+a')
   await page.getByRole('button',{name:'Use whole row'}).click()
