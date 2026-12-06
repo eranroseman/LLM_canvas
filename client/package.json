@@ -16,7 +16,11 @@
     "d3": "^7.9.0",
     "d3-cloud": "^1.2.7",
     "dompurify": "^3.5.0",
-    "marked": "^18.4.0",
+    "micromark": "^4.0.3",
+    "micromark-extension-gfm-autolink-literal": "^2.1.0",
+    "micromark-extension-gfm-strikethrough": "^2.1.0",
+    "micromark-extension-gfm-table": "^2.1.2",
+    "micromark-extension-gfm-task-list-item": "^2.1.0",
     "vue": "^3.3.11"
   },
   "devDependencies": {

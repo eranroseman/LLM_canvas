@@ -1,7 +1,22 @@
-import { Marked } from 'marked'
 import DOMPurify from 'dompurify'
+import { micromark } from 'micromark'
+import { gfmAutolinkLiteral, gfmAutolinkLiteralHtml } from 'micromark-extension-gfm-autolink-literal'
+import { gfmStrikethrough, gfmStrikethroughHtml } from 'micromark-extension-gfm-strikethrough'
+import { gfmTable, gfmTableHtml } from 'micromark-extension-gfm-table'
+import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item'
 
-const markdownParser = new Marked({ renderer: { checkbox: ({ checked }) => checked ? '☑ ' : '☐ ' } })
+const markdownOptions = {
+  // Pass HTML and URLs through to the DOMPurify allowlist below.
+  allowDangerousHtml: true,
+  allowDangerousProtocol: true,
+  extensions: [gfmAutolinkLiteral(), gfmStrikethrough(), gfmTable(), gfmTaskListItem()],
+  htmlExtensions: [gfmAutolinkLiteralHtml(), gfmStrikethroughHtml(), gfmTableHtml(), {
+    exit: {
+      taskListCheckValueChecked() { this.tag('☑') },
+      taskListCheckValueUnchecked() { this.tag('☐') },
+    },
+  }],
+}
 const tags = 'a b blockquote br code del div em h1 h2 h3 h4 h5 h6 hr i img kbd li mark ol p pre s samp section small span strong sub sup table tbody td th thead tr ul'.split(' ')
 const containers = new Set('blockquote div li section'.split(' '))
 const structural = new Set('blockquote div h1 h2 h3 h4 h5 h6 hr li ol p pre section table tbody td th thead tr ul'.split(' '))
@@ -47,7 +62,7 @@ function indexTable(table, rows) {
 }
 
 export function parseDocument(sourceId, markdown) {
-  const fragment = DOMPurify.sanitize(markdownParser.parse(markdown), {
+  const fragment = DOMPurify.sanitize(micromark(markdown, markdownOptions), {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: tags,
     ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'start', 'colspan', 'rowspan', 'scope'],
