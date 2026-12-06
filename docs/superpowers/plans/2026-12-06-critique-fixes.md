@@ -1,72 +1,149 @@
-# Critique fixes implementation plan
+# Critique Fixes Implementation Plan
 
-> **For agentic workers:** Use the existing Vue/Bootstrap components and focused browser regression tests. Independent tasks may run in parallel with disjoint file ownership.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Address all 18 findings in the critique, as requested by the user.
+**Goal:** Address all 18 critique findings while preserving selection, evidence scope, and the current interface.
 
-**Architecture:** Preserve the current components, semantic tables, document parser, and evidence rules. Add small conversation-state extensions for local recovery, drafts, cancellation, and announcements. Use readable horizontal table scrolling on phones rather than a second renderer.
+**Architecture:** Extend the existing reactive conversation with cancellable requests, versioned browser-local recovery, and per-selection drafts. Keep the document parser and semantic table/exchange renderer; wrap tables in readable scroll regions and refine the existing Bootstrap components.
 
-**Tech stack:** Vue 3, Bootstrap 5, browser localStorage/AbortController, Playwright.
+**Tech Stack:** Vue 3, Bootstrap 5, localStorage, AbortController, Playwright; no added dependencies.
 
-**Spec:** `.impeccable/critique/2026-12-06T21-05-10Z__client-src-components-chat-vue.md`, approved scope: all 18 findings.
+**Spec:** `docs/superpowers/specs/2026-12-06-critique-fixes-design.md`.
 
-## Constraints and interfaces
+## Global Constraints
 
-- Preserve glossary vocabulary and ADR-0001/0002 evidence and dismissal behavior.
-- Add no dependencies. Preserve existing unrelated documentation changes.
-- `useConversation()` exposes `draft` (main input string), `followUpDrafts`, `draftFor(anchor)` returning a reactive `{question, includeGroup}`, `cancel(turnId?)`, and `reset()`.
-- `cancel()` cancels the main request; `cancel(turnId)` cancels a follow-up. Existing failed-turn retry also handles cancellation/interruption.
-- Local recovery stores Markdown and plain state, reconstructing parsed documents/maps on load. Never store AbortControllers or serialized DOM. Interrupted requests become recoverable failures; storage errors must not break chat.
-- Persist dismissals within the restored conversation; an explicit new conversation clears them. Keep sent/error questions available for retry.
-- Selection scope counts come from existing eligible document evidence and the same group boundary used for requests.
-- New exchanges reveal pending feedback at send time. Answer arrival must preserve deliberately moved focus/scroll.
-- Phone controls have at least 44px hit dimensions; forms fit at 320px and 390px; table cells retain readable widths.
+- Preserve Vue 3, Bootstrap 5, the current visual identity, semantic Markdown, the glossary, and ADR-0001/0002.
+- Add no dependencies or backend behavior.
+- Save one current conversation in this browser using localStorage key `llm-canvas:conversation:v1`.
+- Store versioned JSON containing original Markdown and plain values; reparse through the existing sanitizer.
+- Main and follow-up pending requests expose Stop; impose a 60-second deadline.
+- On coarse pointers, controls have hit areas of at least 44×44 CSS pixels.
+- Forms fit at 320px and 390px with no popup-internal horizontal scrolling.
+- After a reply, the main composer label is “Continue the conversation”; keep the original empty-state label.
+- Set desktop prose measure to 65ch and inspect actual rendered lines.
+- Preserve unrelated user documentation changes; stage only task files. Current branch is `fix/impeccable-critique`.
 
-## Review focus
+## Review Focus
 
-- Restored nested exchanges retain their original roots and anchors; retry uses current eligible evidence.
-- Malformed/unavailable/full localStorage cannot prevent a new conversation.
-- Cancelled and timed-out requests cannot append late answers or leave the main input locked.
-- Switching selections/closing a popup retains separate custom-question drafts.
-- Revealing pending exchanges does not steal focus or disrupt later reader activity.
+1. Reload with nested or dismissed exchanges, corrupt JSON, or blocked/full storage: restore recoverable work without losing Undo; remain usable when recovery fails. Task 2 owns these tests.
+2. Cancellation, timeout, reset, and immediate resubmission races: old completion/finally callbacks cannot add answers or unlock newer requests. Tasks 1–2 own these tests.
+3. Nested-answer scope and later dismissals: labels and retry payloads use the original group and current eligible evidence. Tasks 2–3 own these tests.
+4. Closing/changing a selection or editing during an earlier request: separate drafts survive; success only clears the unchanged submitted custom draft. Tasks 2–3 own these tests.
+5. Long/merged tables and late delivery while reading elsewhere: controls remain reachable, source offsets remain valid, and scroll/focus stay stable after arrival. Task 4 owns these tests, with the existing exchange/selection suites.
 
-## Tasks
+## Current Evidence
 
-### 1. Conversation recovery and request lifecycle — F4, F6, F15, F16
+The 33 existing Playwright tests passed before changes using `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- --workers=2 --reporter=line`. Log: `/tmp/llm-canvas-critique-baseline.log`. No application code has changed. Chromium/local servers require approved execution outside the restricted sandbox in this environment.
 
-Files: `client/src/chat/conversation.js`, `client/src/chat/requests.js`, optional focused session helper; `client/tests/recovery.spec.js`.
+## File Responsibilities and Shared Interfaces
 
-- [ ] Add regressions for reload of roots/exchanges/dismissals/drafts, interrupted requests, cancellation with late delivery, malformed storage, and plain-language errors.
-- [ ] Run the regressions and confirm expected failures before implementing.
-- [ ] Implement the interfaces above, bounded requests, and main/follow-up status announcements.
-- [ ] Run focused tests and report results.
+- `client/src/chat/requests.js`: existing evidence/request construction and HTTP delivery. Add `postChat(payload, signal?)` cancellation/deadline support and `selectionScope(state, anchor)` shared by payload construction and scope UI.
+- `client/src/chat/session.js` (new): `loadSession()` and `saveSession(snapshot)` wrap versioned JSON/localStorage access and report storage/validation failures. Keep parsing and reactive state reconstruction in `conversation.js`.
+- `client/src/chat/conversation.js`: own recovery, request tokens/controllers, announcements, and drafts. Add `draft: string`, `followUpDrafts: Record<string, {question: string, includeGroup: boolean}>`, `storageNotice: string`, `draftFor(anchor)`, `cancel(turnId?)`, and `reset()`. Keep existing `retry(turnId)`.
+- `draftFor(anchor)` keys by existing item identity or block/start/end occurrence; source IDs are already part of these identifiers. It returns a reactive draft object. `sendFollowUp(...)` resolves to `true` only for a ready answer; failed/stopped requests return `false`.
+- `selectionScope(state, anchor)` returns `null` without a concrete original table/list group, otherwise `{groupId, kind, active, count, fromExchange}`. `kind` is `row` or `item`; `active` is the existing eligible evidence array; `count` includes the selected eligible item. Reuse this group resolution in `buildSelectionRequest`, preserving its automatic-question regex and existing no-group fallback.
+- `Chat.vue`: bind the main input to `conversation.draft`; own main feedback and session controls. `SelectionActions.vue`: use `draftFor` and `selectionScope`. `ReplyContent.js`: own table wrapper, source-associated pending cue, and excluded stub. `ExchangePanel.vue`: own pending reveal, Stop, and Retry presentation. `DrawSelection.vue`: clarify available selection methods.
 
-### 2. Selection composer and scope — F2, F7, F8, F11, F12, F14, F17
+Task order is 1 → 2 → 3 → 4, then verification. Tasks share files/interfaces; do not implement them concurrently against one checkout.
 
-Files: `client/src/components/SelectionActions.vue`; `client/tests/composer.spec.js`.
+---
 
-- [ ] Add regressions for phone composer bounds, retained per-selection drafts, and eligible surrounding-item counts.
-- [ ] Confirm regressions fail before implementing.
-- [ ] Use `draftFor(anchor)` for text/scope; retain outside/Escape/Cancel drafts and clear only submitted drafts.
-- [ ] Constrain form/grid widths, wrap actions, explain evidence/exclusion scope, style input, and enlarge coarse-pointer hit targets.
-- [ ] Run focused tests and report results.
+### Task 1: Bound and Cancel Requests; Explain Failures — F15, F16
 
-### 3. Reading, discoverability, and delivery — F1, F3, F5, F8, F9, F10, F11, F13, F17, F18
+**Files:** Modify `client/src/chat/requests.js`, the error assertion in `client/tests/replies.spec.js`; create `client/tests/requests.spec.js`.
 
-Files: `client/src/components/Chat.vue`, `DrawSelection.vue`, `ExchangePanel.vue`, `ReplyContent.js`; `client/tests/usability.spec.js`; update existing tests only for deliberate label/error changes.
+**Interfaces:** Consumes existing payloads/fixture routing. Produces `postChat(payload, signal?) → Promise<string>` with unchanged successful output, a 60,000ms deadline, and user-readable errors. The optional signal is an AbortSignal. Cancellation before/after fetch and while reading the body must reject; always clear timers/listeners.
 
-- [ ] Add regressions for readable phone tables, pending exchange visibility, pending main feedback, and main composer continuation.
-- [ ] Confirm regressions fail before implementing.
-- [ ] Add initial selection guidance, stable continuation label, local-save notice/new conversation action, main waiting/Stop UI, and follow-up Stop/Retry styling.
-- [ ] Add table scrolling cue/readable cell widths; narrow desktop prose to a measured readable line length; enlarge remaining coarse-pointer controls.
-- [ ] Explain excluded-item scope and row-circle selection.
-- [ ] Reveal newly requested exchanges without moving focus or auto-scrolling on later arrival.
-- [ ] Run focused tests.
+- [ ] **Step 1: Add failing request regressions.** Use browser-side module import and the existing routed API, not a mock of `postChat`. Test names and assertions:
 
-### 4. Integration, visual verification, review, and landing
+  | Test | Required assertions |
+  |---|---|
+  | `request errors preserve recovery instructions` | A routed 503 rejects with `expect(message).toContain('unavailable')`; a network abort contains `connect`; empty/invalid response has an understandable retry instruction. The error does not require interpreting HTTP codes. |
+  | `stopping a request prevents a late successful result` | Abort the supplied controller while a routed request is held; `expect(result.ok).toBe(false)` and `expect(result.message).toContain('stopped')`; later fulfillment cannot resolve successfully. |
+  | `a stalled request ends after sixty seconds` | Install Playwright's clock, hold a request, advance 60,001ms, then `expect(result.message).toContain('too long')`; an already-aborted signal sends no request. |
 
-- [ ] Run the full existing and added Playwright suite and production build.
-- [ ] Inspect fresh desktop, 320px, and 390px captures for table/form bounds, real copy, pending/error states, and controls; run the detector once against final sources.
-- [ ] Obtain independent diff review; resolve material findings and rerun affected checks.
-- [ ] Inspect final diff. Commit only task files. Merge to local main and push origin/main together, preserving the user's unrelated work.
-- [ ] Report completed scope, actual checks, and unavailable hardware/browser coverage.
+  Change only the existing 503 assertion in `replies.spec.js` to the new human-readable recovery message.
+- [ ] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/requests.spec.js tests/replies.spec.js --workers=2 --reporter=line`. Expected: new assertions fail because cancellation/deadline/plain-language recovery are absent, with existing unrelated assertions still valid.
+- [ ] **Step 3: Implement `postChat(payload, signal?)`.** Use a local AbortController connected to the external signal plus a 60-second timer; distinguish stopped, timeout, connection, service, and invalid-answer failures. Preserve request URL, payload, and successful response behavior.
+- [ ] **Step 4: Verify GREEN.** Rerun the focused command, then the full suite. Expected: all pass; timers do not keep tests alive.
+- [ ] **Step 5: Commit only Task 1 files.** Suggested message: `fix: bound chat requests and explain failures`.
+
+### Task 2: Recover Conversations and Own Drafts — F4, F6, F7, F16
+
+**Files:** Create `client/src/chat/session.js` and `client/tests/recovery.spec.js`; modify `client/src/chat/conversation.js`, main-input/session controls in `client/src/components/Chat.vue`, and refresh expectation in `client/tests/replies.spec.js`.
+
+**Interfaces:** Consumes Task 1 delivery. Produces the conversation/session interfaces above. `cancel()` aborts the main request; `cancel(turnId)` aborts that follow-up. `reset()` invalidates/aborts every request and clears saved conversation/drafts/exclusions. Main failures retain `draft`; existing Send retries it. Do not add a main retry-history abstraction.
+
+- [ ] **Step 1: Add failing recovery/race regressions.** Continue using the current fixture's real UI and intercepted responses. Where race state cannot yet be reached through the UI, import `useConversation` inside the browser and exercise the real reactive object. Add:
+
+  | Test | Required assertions |
+  |---|---|
+  | `reload restores roots nested exchanges and Undo` | Create two roots, a follow-up with a nested explanation, dismiss its origin, and reload; `expect(rootArticles).toHaveCount(2)`, the dismissed title and Undo persist, Undo reveals both earlier answers, and a new follow-up has a unique turn ID. |
+  | `restored retry rebuilds eligible original evidence` | Fail an older-root comparison, create a newer root, dismiss one older item, reload, retry; `expect(retry.originQuestion).toBe(originalQuestion)` and `expect(retry.active).toEqual(originalEligibleItemsWithoutDismissedItem)`. |
+  | `reload retains drafts and makes interrupted requests retryable` | Persist a main draft and separate follow-up drafts; reload while requests are pending. `expect(mainInput).toBeEditable()`, its value is retained, no pending spinner remains indefinitely, and the interrupted follow-up retains its question and Retry. |
+  | `invalid or unavailable storage leaves chat usable` | Exercise malformed JSON, unsupported version, structurally invalid anchors, and throwing storage get/set; `expect(mainInput).toBeEditable()`, sending succeeds, and `expect(saveNotice).not.toContain('Saved')` when saving fails. Do not silently claim successful persistence. |
+  | `cancel and reset ignore late work and stale finally callbacks` | Stop request A, start B, deliver A, and assert `expect(state.pending).toBe(true)` until B finishes. Reset during main/follow-up work, then deliver old responses; `expect(state.roots).toHaveLength(0)` and `expect(state.exchanges).toHaveLength(0)`. The persisted session also remains empty. |
+
+  Replace the existing “refresh starts fresh” expectation with restored sanitized content, preserving the Markdown/XSS assertions. New conversation, rather than reload, now starts fresh.
+- [ ] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/recovery.spec.js tests/replies.spec.js --workers=2 --reporter=line`. Expected: restoration/interface/race regressions fail for the missing behavior.
+- [ ] **Step 3: Implement storage, reconstruction, and state methods.** Store `{version:1, roots, exchanges, dismissedIds, draft, followUpDrafts, expandedExchangeId, pending}`. Roots retain `{id,question,markdown}`; turns retain IDs/numbers, anchors/actions/questions/scope, Markdown/status/error and deferred-display state. Preserve stable IDs and derive the next turn number from restored turns. Reparse all ready documents, rebuild every source and its original root, validate ancestry with dismissals temporarily empty, then restore dismissed IDs. Pending turns become failed/interrupted; never automatically resend.
+
+  Watch a plain persistence projection, not the entire cyclic reactive graph. Write draft changes before a reload can discard them. Handle invalid/full/blocked storage within the helper and surface an honest notice. Invalidate per-request identity tokens before abort/reset; check identity in success, catch, and finally. Announce main waiting/completion/errors with distinguishable messages. Clear a successful custom draft only if it still matches the submitted snapshot; do not clear drafts on Explain/More details.
+- [ ] **Step 4: Bind recovery UI.** Bind `#inputText` to `conversation.draft`, add browser-local save notice and New conversation, and reset the visual composer with state. Avoid automatic focus changes during restoration.
+- [ ] **Step 5: Verify GREEN.** Run the focused command and full suite; expect all pass, including existing dismissal, ancestry, delayed-display, and sanitization assertions.
+- [ ] **Step 6: Commit only Task 2 files.** Suggested message: `feat: recover the current conversation and drafts`.
+
+### Task 3: Fit Selection Composition and Explain Scope — F2, F7, F8, F11, F12, F14, F17
+
+**Files:** Modify `client/src/components/SelectionActions.vue`, `client/src/chat/requests.js`, checkbox lookup in `client/tests/exchanges.spec.js`; create `client/tests/composer.spec.js`.
+
+**Interfaces:** Consumes Task 2 draft and send-result APIs; produces `selectionScope(state, anchor)` and uses it in both `buildSelectionRequest` and the scope UI. Keep current selection positioning, native text selection, expansion, focus restoration, and Escape semantics.
+
+- [ ] **Step 1: Add failing composer regressions.**
+
+  | Test | Required assertions |
+  |---|---|
+  | `phone selection composer fits its reference editor and actions` | At touch-enabled 320×844 and 390×844, open a long paper reference/custom form. `expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1)`; textarea, Send and Cancel bounds stay within panel/viewport; coarse-pointer hit width/height are each at least 44. |
+  | `selection drafts survive closing switching and late completion` | Type different drafts for two rows and two occurrences of a phrase; outside click/Escape/Cancel preserve values and scope independently. Failed/stopped sends retain them; successful custom send clears its unchanged draft; edits made while that request is pending survive its completion. |
+  | `scope preview matches eligible original group evidence` | For a four-paper table, label says `Include all 4 papers in this table`; after dismissal it says 3. Submit and `expect(post.active).toHaveLength(3)`. A nested-answer question names/counts the original table, not an answer-local list. A standalone paragraph has no manual group checkbox. Preserve automatic question-based fallback and header-group tests. |
+
+  Update the existing exact checkbox copy lookup to match the new group-specific label; retain its payload and deferred-delivery assertions.
+- [ ] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/composer.spec.js tests/selection.spec.js tests/exchanges.spec.js --workers=2 --reporter=line`. Expected: new geometry/draft/scope assertions fail for recorded defects.
+- [ ] **Step 3: Implement shared scope and draft binding.** Resolve an exchange's original group exactly as existing request construction does. Use `activeEvidence`/`doc.eligible` so descendants and dismissed items are treated identically in label and payload. Count all included items, including the selection. Use `draftFor(anchor)` instead of wiping local text on every anchor change; preserve focus-return behavior after send.
+- [ ] **Step 4: Refine the existing popup.** Read Impeccable's craft floor immediately before edits. Give grid/form children `min-width:0`, constrain the editor to available width, and wrap scope/actions into rows. Use Bootstrap `form-control` and visible focus. Add adjacent exclusion scope copy and the evidence explanation: “Answers use this reply and any supplied source passages. Papers are not looked up automatically.” Enlarge coarse-pointer hit areas and associated cell/list padding without selector overlap. Keep `Not relevant`, Send, Cancel, Explain, and More details labels.
+- [ ] **Step 5: Verify GREEN.** Rerun the focused command and full suite. Expected: phone bounds and all existing selection/copy/keyboard/source-offset assertions pass.
+- [ ] **Step 6: Commit only Task 3 files.** Suggested message: `fix: fit selection composition and clarify its scope`.
+
+### Task 4: Make Reading and Delivery Discoverable — F1, F3, F5, F8, F9, F10, F11, F13, F17, F18
+
+**Files:** Modify `client/src/components/Chat.vue`, `DrawSelection.vue`, `ExchangePanel.vue`, `ReplyContent.js`; update deliberate label assertions in `client/tests/replies.spec.js`; create `client/tests/usability.spec.js`.
+
+**Interfaces:** Consumes `draft`, `cancel(turnId?)`, existing pending-turn state, and reconstructed conversation. Table/exchange DOM keeps all existing `data-source-id`, `data-block-id`, `data-item-id`, turn IDs, rowspans and colspans.
+
+- [ ] **Step 1: Add failing usability regressions.**
+
+  | Test | Required assertions |
+  |---|---|
+  | `phone tables preserve readable columns inside their own scroll region` | At 320px/390px, document width does not exceed viewport, the table region overflows horizontally, `Venue` fits one line and `VIS 2021` stays readable, while later prose/main composer fit normally. Region is keyboard-focusable with a scroll cue; selectors still open the matching row. |
+  | `sending reveals pending exchange without moving focus or later scroll` | Use a tall row and the existing merged-row fixture. Send a follow-up; `expect(waiting).toBeInViewport()` and selector/focused origin is preserved. Move to a downstream passage, select/type there, deliver the answer, then assert its prior vertical coordinate differs by less than 1px and focused input remains focused. Reuse existing delayed-display tests. |
+  | `main requests expose waiting Stop and completion status` | Hold a main request; `expect(form).toHaveAttribute('aria-busy','true')`, waiting text is visible and announced. Stop retains the question and restores editing. Submit again; main completion changes the live-region message and the composer label becomes `Continue the conversation`. |
+
+  Update existing previous-question label lookups to the stable continuation label or `#inputText`; replace brittle “last button” send helpers with the named Send button. Preserve exact payload assertions. Verify short copy/style refinements visually rather than creating tests that merely mirror literal markup.
+- [ ] **Step 2: Confirm RED.** Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- tests/usability.spec.js tests/replies.spec.js tests/drawing.spec.js tests/dismissal.spec.js --workers=2 --reporter=line`. Expected: new presentation/status assertions fail before fixes.
+- [ ] **Step 3: Implement table and reading presentation.** Read the craft floor. Wrap each rendered table, not all `.reply-content`, in an accessible scroll region with an adjacent cue shown for actual overflow. Keep `bodyChildren` span-boundary placement unchanged. Use readable cell minimums and normal word wrapping; bound inline exchange controls to the visible reading width even inside a wider table. Set prose to 65ch.
+- [ ] **Step 4: Implement discoverability and pending UI.** Add the empty-state sentence and relevant example prompt. Explain row circles, phrase highlighting, and mouse/pen drawing without claiming touch drawing. Add main waiting/Stop and per-turn Stop. Style Retry consistently and enlarge remaining coarse-pointer controls, including Undo. Excluded stubs say “Excluded from follow-ups in this conversation” with Undo.
+
+  Reveal a new pending turn once at send time after DOM update using nearest scrolling without focus movement; never auto-reveal on later answer arrival. A compact source pending cue must not insert text into indexed source blocks: text would corrupt phrase offsets/copy/drawing. Use a nontext spinner with an accessible label; keep actual status text in the exchange/live region. Do not relocate exchange rows across spanning source cells.
+- [ ] **Step 5: Verify GREEN.** Run the focused command and full suite; expect all pass, particularly keyboard focus, repeated-phrase offsets, merged tables, drawing, nested dismissal and deferred arrival.
+- [ ] **Step 6: Commit only Task 4 files.** Suggested message: `fix: make selected replies readable and delivery visible`.
+
+### Task 5: Verify the Complete Change and Land It
+
+**Files:** Implementation files above; update this plan's progress checks. No new feature scope.
+
+- [ ] **Step 1: Run final gates.** From `client`, run `PLAYWRIGHT_BROWSERS_PATH=/tmp/llm-canvas-playwright npm test -- --workers=2 --reporter=line`, then `npm run build`. Expected: all original/added tests pass, production build exits 0. Investigate failures before claiming completion.
+- [ ] **Step 2: Inspect rendered states in one batched pass.** Capture 320×844, 390×844 and 1440×1000 empty, populated, selected, composing, pending, failed, stopped, restored and dismissed states with fixture responses. Inspect actual images, geometry, readable prose, focus indicators, scroll regions, long references and coarse-pointer targets. Reuse Impeccable `shot` when it supports these seeded states; otherwise use a temporary Playwright script and remove it afterward. No real API calls.
+- [ ] **Step 3: Run the final source detector once.** `.agents/skills/impeccable/scripts/impeccable detect --json client/src`; expected exit 0 or 2 with every finding assessed. Run injected/browser line-length detection against the inspected desktop prose. An empty result does not replace visual checks. Stop temporary servers without modifying entry files.
+- [ ] **Step 4: Request independent whole-change review.** Supply this spec/plan, final diff and test evidence; review recovery validation, request races, source offsets, original scope, focus/scroll and phone bounds. Resolve material findings and rerun only affected checks plus required final gates when code changes.
+- [ ] **Step 5: Inspect and land only task changes.** Review `git diff --check`, the task diff, and staged paths. Preserve unrelated user work. Fetch origin before making claims about its state; reconcile feature/main safely. When ready, merge to local `main` and push `main` to `origin` in the same motion, as repository instructions require. Do not use a blanket stash or destructive clean to move user changes.
+- [ ] **Step 6: Report evidence and coverage limits.** Report all 18 finding statuses, actual suite/build results, browser sizes and any unresolved review finding. Name unavailable physical-device, Safari/Firefox and screen-reader checks. Do not invent a higher critique score without a new critique.
