@@ -17,6 +17,10 @@ def signal_group(process, signum):
 
 
 def main():
+    if not os.environ.get("KILO_API_KEY", "").strip():
+        print("KILO_API_KEY is missing or blank. Set your Kilo gateway key before launching:\n"
+              "  export KILO_API_KEY='your-kilo-api-key'", file=sys.stderr)
+        return 1
     root = Path(__file__).resolve().parent
     python = root / "server/venv/bin/python"
     if not python.is_file():

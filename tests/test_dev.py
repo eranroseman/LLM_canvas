@@ -30,7 +30,7 @@ while True: time.sleep(.05)
 
 
 class DevLauncherTest(unittest.TestCase):
-    def launch(self, failure=0, interrupt_startup=False):
+    def launch(self, failure=0, interrupt_startup=False, api_key="test-only-key", wait_for_start=True):
         self.assertTrue(LAUNCHER.is_file(), "dev.py launcher is missing")
         temporary = tempfile.TemporaryDirectory(prefix="llm canvas launcher ")
         self.addCleanup(temporary.cleanup)
@@ -57,9 +57,14 @@ subprocess.Popen = interrupt
 runpy.run_path(str(Path(__file__).with_name('dev.py')), run_name='__main__')
 """)
             command = [sys.executable, str(wrapper)]
+        environment = {**os.environ, "PATH": str(root / "bin"), "LAUNCHER_RECORD": str(root), "FAIL_CLIENT": str(failure)}
+        if api_key is None:
+            environment.pop("KILO_API_KEY", None)
+        else:
+            environment["KILO_API_KEY"] = api_key
         process = subprocess.Popen(
             command, cwd="/",
-            env={**os.environ, "PATH": str(root / "bin"), "LAUNCHER_RECORD": str(root), "FAIL_CLIENT": str(failure)},
+            env=environment,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
         def cleanup():
@@ -67,6 +72,8 @@ runpy.run_path(str(Path(__file__).with_name('dev.py')), run_name='__main__')
                 process.terminate()
             process.communicate(timeout=10)
         self.addCleanup(cleanup)
+        if not wait_for_start:
+            return process, root, []
         deadline = time.monotonic() + 5
         names = ["server"] if interrupt_startup else ["server", "client"]
         while not all((root / (name + ".json")).exists() for name in names):
@@ -110,6 +117,23 @@ runpy.run_path(str(Path(__file__).with_name('dev.py')), run_name='__main__')
         self.assertEqual(process.wait(timeout=10), 130)
         self.assertFalse((root / "client.json").exists())
         self.assert_stopped(records)
+
+    def test_missing_or_blank_key_stops_before_starting_services(self):
+        for value in [None, "", " \t"]:
+            with self.subTest(api_key=value):
+                process, root, _ = self.launch(api_key=value, wait_for_start=False)
+                deadline = time.monotonic() + 2
+                while process.poll() is None and time.monotonic() < deadline:
+                    if (root / "server.json").exists() or (root / "client.json").exists():
+                        break
+                    time.sleep(.02)
+                self.assertIsNotNone(process.poll(), "Services started without a Kilo API key")
+                output = process.communicate(timeout=2)[0]
+                self.assertEqual(process.returncode, 1)
+                self.assertIn("KILO_API_KEY", output)
+                self.assertIn("export", output)
+                self.assertFalse((root / "server.json").exists())
+                self.assertFalse((root / "client.json").exists())
 
 
 if __name__ == "__main__":

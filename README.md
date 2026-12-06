@@ -36,6 +36,8 @@ export KILO_MODEL="deepseek/deepseek-v4-flash"            # optional
 python app.py
 ```
 
+An export lasts for the current terminal session. To make the key available in new Bash terminals, add the `export KILO_API_KEY=...` line to `~/.bashrc`, then run `source ~/.bashrc` once. Restart the server after setting the key.
+
 The API listens on `http://127.0.0.1:5001`.
 
 ## Client setup
@@ -55,10 +57,11 @@ Open the Vite URL shown in the terminal, usually `http://localhost:5173/`.
 After installing the server and client dependencies and exporting `KILO_API_KEY`, run from the repository root on macOS/Linux:
 
 ```sh
+export KILO_API_KEY="your-kilo-api-key"  # once per terminal session
 ./dev.py
 ```
 
-This starts the API on `http://127.0.0.1:5001` and the client on `http://127.0.0.1:5173`. It uses `server/venv/bin/python` when available, otherwise the Python running the script. Press Ctrl+C to stop both; if either service exits, the other stops too.
+This starts the API on `http://127.0.0.1:5001` and the client on `http://127.0.0.1:5173`. It uses `server/venv/bin/python` when available, otherwise the Python running the script. Missing or blank credentials stop the launcher with setup instructions before either service starts. Press Ctrl+C to stop both; if either service exits, the other stops too.
 
 ## Build and test
 
