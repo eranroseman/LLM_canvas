@@ -7,6 +7,7 @@ const props = defineProps({ doc: Object, source: Object })
 const conversation = inject('conversation')
 const composing = ref(false)
 const composer = ref(null)
+const questionButton = ref(null)
 const editor = ref(null)
 const panel = ref(null)
 const rects = ref([])
@@ -45,6 +46,11 @@ async function ask() {
   composing.value = true
   await nextTick()
   composer.value?.focus({ preventScroll: true })
+}
+async function cancelQuestion() {
+  composing.value = false
+  await nextTick()
+  questionButton.value?.focus({ preventScroll: true })
 }
 function send(action) {
   conversation.sendFollowUp(anchor.value, action, composing.value ? draft.value.question : undefined,
@@ -174,27 +180,32 @@ onBeforeUnmount(() => {
       <output v-if="target" aria-label="Selected reference">{{ label }}</output>
       <output v-else-if="candidate && expansion" aria-label="Selected text">{{ candidate.quote }}</output>
       <span v-else-if="anchor || candidate" role="status">Select the passage again.</span>
-      <button v-if="expansion && !composing" type="button" class="btn btn-sm btn-outline-success" @click="expand">
+      <button v-if="expansion && !composing" type="button" class="btn btn-sm btn-light" @click="expand">
         {{ expansion.kind === 'row' ? 'Use whole row' : 'Use whole item' }}
       </button>
       <div v-if="target && !composing" class="selection-buttons">
         <button type="button" class="btn btn-sm btn-success" @click="send(target.kind === 'phrase' ? 'Explain' : 'More details')">
           {{ target.kind === 'phrase' ? 'Explain' : 'More details' }}
         </button>
-        <button v-if="target.itemId" type="button" class="btn btn-sm btn-outline-secondary"
+        <button ref="questionButton" type="button" class="btn btn-sm btn-outline-success" @click="ask">Write a question</button>
+        <button v-if="target.itemId" type="button" class="btn btn-sm btn-link text-secondary"
                 @click="conversation.setDismissed(target.itemId, true)">Not relevant</button>
-        <button type="button" class="btn btn-sm btn-outline-success" @click="ask">Ask a question</button>
       </div>
-      <small v-if="target?.itemId && !composing" class="selection-hint">Not relevant excludes this item from future follow-ups in this conversation. You can undo it.</small>
       <form v-if="target && composing" @submit.prevent="send('Ask a question')">
-        <textarea ref="composer" v-model="draft.question" class="form-control" aria-label="Follow-up question" rows="3" placeholder="Ask about this selection, or paste a source passage…" />
+        <label for="selectionQuestion" class="form-label mb-1">Your question</label>
+        <textarea id="selectionQuestion" ref="composer" v-model="draft.question" class="form-control" rows="3" placeholder="What would you like to know about this selection?" />
         <label v-if="scope" class="scope-choice"><input v-model="draft.includeGroup" type="checkbox"> <span>{{ scopeLabel }}</span></label>
         <div class="selection-buttons mt-2">
-          <button class="btn btn-sm btn-success" :disabled="!draft.question.trim()">Send</button>
-          <button class="btn btn-sm btn-light" type="button" @click="composing = false">Cancel</button>
+          <button class="btn btn-sm btn-success" :disabled="!draft.question.trim()">Send question</button>
+          <button class="btn btn-sm btn-light" type="button" @click="cancelQuestion">Cancel</button>
         </div>
       </form>
-      <small v-if="target" class="selection-hint">Answers use this reply and any source passage you paste. Papers are not looked up automatically.</small>
+      <details v-if="target" class="selection-help">
+        <summary>How follow-ups work</summary>
+        <p>Explain and More details request an answer immediately. Write a question lets you choose what to ask before sending.</p>
+        <p>Answers use this reply and any source passage you paste. Papers are not looked up automatically.</p>
+        <p v-if="target.itemId">Not relevant excludes this item from future follow-ups in this conversation. You can undo it.</p>
+      </details>
     </section>
   </Teleport>
 </template>
@@ -233,7 +244,10 @@ ul > li.item-selector-host > .item-selector { inset-inline-start: -1.875rem; }
 .selection-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
 .scope-choice { display: flex; align-items: center; gap: .5rem; margin-block-start: .5rem; }
 .scope-choice input { flex: 0 0 auto; }
-.selection-hint { color: #40584a; line-height: 1.4; }
+.selection-help { width: 100%; color: #40584a; font-size: .85rem; line-height: 1.4; }
+.selection-help summary { width: fit-content; padding-block: .25rem; cursor: pointer; }
+.selection-help summary:focus-visible { outline: 2px solid #256845; outline-offset: 2px; }
+.selection-help p { margin: .5rem 0 0; }
 @media (pointer: coarse) {
   .item-selector { width: 2.75rem; height: 2.75rem; }
   .reply-content :is(td, th).item-selector-host { padding-inline-start: 3.25rem; }
@@ -243,5 +257,6 @@ ul > li.item-selector-host > .item-selector { inset-inline-start: -1.875rem; }
   ul > li.item-selector-host { padding-inline-start: 0; }
   ul > li.item-selector-host > .item-selector { inset-inline-start: -2.875rem; }
   .selection-actions .btn, .scope-choice { min-height: 2.75rem; min-width: 2.75rem; }
+  .selection-help summary { min-height: 2.75rem; padding-block: .65rem; }
 }
 </style>

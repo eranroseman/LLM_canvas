@@ -26,9 +26,9 @@ async function dismiss(page, text, kind) {
 }
 async function compare(page) {
   await whole(page, 'Beta')
-  await page.getByRole('button',{name:'Ask a question'}).click()
-  await page.getByLabel('Follow-up question').fill(question)
-  await page.getByLabel('Selection actions').getByRole('button',{name:'Send',exact:true}).click()
+  await page.getByRole('button',{name:'Write a question'}).click()
+  await page.getByLabel('Your question').fill(question)
+  await page.getByLabel('Selection actions').getByRole('button',{name:'Send question',exact:true}).click()
 }
 test('late answer survives dismissal and leaves the reader in place', async ({page,chat}) => {
   await open(page,chat)
@@ -37,8 +37,8 @@ test('late answer survives dismissal and leaves the reader in place', async ({pa
   await dismiss(page,'Alpha')
   const stub = page.getByRole('row').filter({hasText:'Alpha'})
   await whole(page,'Beta')
-  await page.getByRole('button',{name:'Ask a question'}).click()
-  const field = page.getByLabel('Follow-up question')
+  await page.getByRole('button',{name:'Write a question'}).click()
+  const field = page.getByLabel('Your question')
   const beta = page.locator('td[data-block-id]').filter({hasText:'Beta'}).first()
   const before = await beta.boundingBox()
   await chat.respond(1,'Private exchange excerpt')

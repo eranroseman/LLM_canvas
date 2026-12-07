@@ -12,7 +12,7 @@ async function header(page) {
   const cell = page.locator('th[data-block-id]').first()
   await cell.scrollIntoViewIfNeeded()
   await cell.evaluate(el => getSelection().setBaseAndExtent(el.firstChild, 0, el.firstChild, el.firstChild.length))
-  await page.getByRole('button', { name: 'Ask a question' }).click()
+  await page.getByRole('button', { name: 'Write a question' }).click()
 }
 async function details(page) {
   await page.locator('.item-selector').first().click()
@@ -24,8 +24,8 @@ for (const empty of ['dismissed', 'header-only']) {
     const first = empty === 'dismissed' ? '| Venue |\n|---|\n| VIS |' : '<table><thead><tr><th>Venue</th></tr></thead><tbody></tbody></table>'
     await open(page, chat, first + '\n\n| Other |\n|---|\n| Private unrelated item |')
     await header(page)
-    await page.getByLabel('Follow-up question').fill('Compare these rows')
-    await page.getByLabel('Selection actions').getByRole('button', { name: 'Send', exact: true }).click()
+    await page.getByLabel('Your question').fill('Compare these rows')
+    await page.getByLabel('Selection actions').getByRole('button', { name: 'Send question', exact: true }).click()
     await chat.respond(1, 'Unavailable', 503)
     await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
     if (empty === 'dismissed') {
@@ -42,9 +42,9 @@ test('a long pasted question reveals and measures its delivery controls', async 
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, chat)
   await page.locator('.item-selector').first().click()
-  await page.getByRole('button', { name: 'Ask a question' }).click()
-  await page.getByLabel('Follow-up question').fill('Explain this pasted passage:\n' + 'A long supplied source sentence. '.repeat(110))
-  await page.getByLabel('Selection actions').getByRole('button', { name: 'Send', exact: true }).click()
+  await page.getByRole('button', { name: 'Write a question' }).click()
+  await page.getByLabel('Your question').fill('Explain this pasted passage:\n' + 'A long supplied source sentence. '.repeat(110))
+  await page.getByLabel('Selection actions').getByRole('button', { name: 'Send question', exact: true }).click()
   const delivery = page.locator('.exchange-delivery')
   await expect(delivery).toBeInViewport()
   await expect(delivery.getByRole('button', { name: 'Stop', exact: true })).toBeInViewport()

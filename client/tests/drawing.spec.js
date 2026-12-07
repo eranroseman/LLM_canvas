@@ -63,7 +63,13 @@ async function stroke(page, bounds, type = 'mouse', finish = 'pointerup') {
 }
 test('circle previews and redraw replaces the target', async ({page,chat}) => {
   await open(page,chat)
+  const status = page.locator('#drawHint')
+  await expect(status).toBeAttached()
+  await expect(status).toBeEmpty()
+  const announcer = await status.elementHandle()
   await page.getByRole('switch',{name:'Draw to select'}).check()
+  expect(await announcer.evaluate(el => el.isConnected && el === document.querySelector('#drawHint'))).toBe(true)
+  await expect(status).toContainText('Turn off to highlight or scroll.')
   const rows = page.locator('tbody tr[data-item-id]')
   const words = await box(rows.first().locator('td').first(),'design fixation')
   await stroke(page, words)
@@ -117,10 +123,10 @@ test('the disclosure shows the first line and the expanded question preserves th
   await page.keyboard.press('Enter')
   await page.keyboard.press('Control+a')
   await page.getByRole('button',{name:'Use whole row'}).click()
-  await page.getByRole('button',{name:'Ask a question'}).click()
+  await page.getByRole('button',{name:'Write a question'}).click()
   const question = 'How were participants recruited?\nExcerpt: We recruited through a mailing list.\nhttps://example.org/study'
-  await page.getByLabel('Follow-up question').fill(question)
-  await page.getByRole('region',{name:'Selection actions'}).getByRole('button',{name:'Send'}).click()
+  await page.getByLabel('Your question').fill(question)
+  await page.getByRole('region',{name:'Selection actions'}).getByRole('button',{name:'Send question'}).click()
   await chat.respond(1,'From the excerpt.')
   await expect(page.getByRole('button', {name:'Hide follow-up How were participants recruited?', exact:true})).toBeVisible()
   expect(await page.locator('.exchange-question').textContent()).toBe(question)

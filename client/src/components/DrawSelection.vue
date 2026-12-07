@@ -73,8 +73,8 @@ onBeforeUnmount(() => {
       <input id="drawSelection" type="checkbox" role="switch" class="form-check-input" :checked="enabled" :aria-checked="enabled" aria-describedby="drawHint" @change="toggle">
       <label class="form-check-label" for="drawSelection">Draw to select</label>
     </div>
-    <small id="drawHint" class="draw-hint" role="status">
-      {{ enabled ? `Drawing on. ${hint || 'Circle one passage. Turn off to highlight or scroll.'}` : 'Drawing off. Highlight text or select a row or item.' }}
+    <small id="drawHint" :class="enabled ? 'draw-hint' : 'visually-hidden'" role="status">
+      {{ enabled ? hint || 'Circle one passage. Turn off to highlight or scroll.' : '' }}
     </small>
   </div>
   <Teleport to="body">
@@ -85,8 +85,8 @@ onBeforeUnmount(() => {
 </template>
 <style>
 .draw-outline { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; }
-.draw-switch { display: flex; align-items: center; gap: .65rem; padding: 0; margin: 0; min-height: 2.75rem; flex-shrink: 0; }
-.draw-switch .form-check-input { float: none; margin: 0; width: 2.5rem; height: 1.4rem; cursor: pointer; }
+.draw-switch { display: flex; align-items: center; gap: .65rem; padding: 0; margin: 0; min-height: 2.75rem; max-width: 100%; flex-shrink: 0; }
+.draw-switch .form-check-input { float: none; margin: 0; width: 2.5rem; height: 1.4rem; flex-shrink: 0; cursor: pointer; }
 .draw-switch .form-check-input:checked { background-color: #198754; border-color: #198754; }
 .draw-switch label { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; }
 .draw-hint { flex: 1 1 24rem; display: flex; align-items: center; min-height: 3em; line-height: 1.5; }
