@@ -5,3 +5,4 @@ sources/
 # Dependencies and virtualenvs
 node_modules/
 server/venv/
+__pycache__
