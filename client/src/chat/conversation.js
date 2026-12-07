@@ -108,7 +108,7 @@ export function useConversation() {
         exchange = reactive({ id: 'exchange-' + (state.exchanges.length + 1), origin: anchor, anchorId, turns: [] })
         state.exchanges.push(exchange)
       }
-      const turn = reactive({ id: 'turn-' + (++turnNumber), number: turnNumber, anchor, action, question, includeGroup, status: 'pending', markdown: '', doc: null })
+      const turn = reactive({ id: 'turn-' + (++turnNumber), number: turnNumber, anchor, action, question, includeGroup, status: 'pending', markdown: '', doc: null, collapsed: false })
       exchange.turns.push(turn)
       state.revealTurnId = turn.id
       state.openExchange(exchange)
@@ -159,8 +159,8 @@ export function useConversation() {
     return {
       version: 1, roots: state.roots.map(({ id, question, markdown }) => ({ id, question, markdown })),
       exchanges: state.exchanges.map(({ id, origin, anchorId, turns }) => ({ id, origin, anchorId,
-        turns: turns.map(({ id, number, anchor, action, question, includeGroup, status, markdown, error }) =>
-          ({ id, number, anchor, action, question, includeGroup, status, markdown, error })),
+        turns: turns.map(({ id, number, anchor, action, question, includeGroup, status, markdown, error, collapsed }) =>
+          ({ id, number, anchor, action, question, includeGroup, status, markdown, error, collapsed })),
       })), dismissedIds: [...state.dismissedIds], draft: state.draft,
       followUpDrafts: Object.fromEntries(Object.entries(state.followUpDrafts).map(([id, d]) =>
         [id, { question: d.question, includeGroup: d.includeGroup }])),
@@ -182,7 +182,7 @@ export function useConversation() {
       function sourceFor(anchor) {
         return [...state.sources.values()].find(s => s.doc.items.has(anchor.itemId) || s.doc.blocks.has(anchor.blockId))
       }
-      state.exchanges = saved.exchanges.map(exchange => ({ ...exchange, turns: exchange.turns.map(turn => ({ ...turn, doc: null })) }))
+      state.exchanges = saved.exchanges.map(exchange => ({ ...exchange, turns: exchange.turns.map(turn => ({ ...turn, doc: null, collapsed: turn.collapsed ?? false })) }))
       for (const exchange of state.exchanges) {
         const origin = sourceFor(exchange.origin)
         const target = origin && resolveTarget(exchange.origin, origin.doc, new Set())

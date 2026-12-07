@@ -82,7 +82,7 @@ export function anchorFromStroke(points, sourceElement, doc) {
     top = Math.min(top,y); bottom = Math.max(bottom,y)
   }
   const first = points[0], last = points.at(-1)
-  if (Math.hypot(first.x-last.x, first.y-last.y) > Math.max(right-left,bottom-top) / 4) return null
+  if (Math.hypot(first.x-last.x, first.y-last.y) > Math.max(right-left,bottom-top) * .35) return null
   const blocks = []
   for (const element of sourceElement.querySelectorAll('[data-block-id]')) {
     const block = doc.blocks.get(element.dataset.blockId)

@@ -65,6 +65,11 @@ watch(() => conversation.pending, (pending, previous) => {
 .reply-content blockquote { padding-inline-start: 1rem; border-inline-start: 3px solid #b7c9be; }
 .reply-content pre { padding: .75rem; background: #f5f6f5; }
 .source-pending { color: #256845; vertical-align: middle; }
+.dismissed-item, .dismissed-item > :is(td, th) { color: #5f6368; background: #f1f3f4; }
+.dismissed-item a { color: inherit; }
+li.dismissed-item { padding: .5rem; border-radius: .375rem; }
+.dismissed-status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block-start: .5rem; font-size: .85rem; }
+.dismissed-status .btn { color: #40584a; }
 .chat textarea { caret-color: #256845; }
 .chat ::selection { background: #c5e5d0; color: #153f2a; }
 @media (pointer: coarse) {

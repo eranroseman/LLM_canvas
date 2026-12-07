@@ -45,6 +45,13 @@ async function stroke(page, bounds, type = 'mouse', finish = 'pointerup') {
     }
     await cdp.send('Input.dispatchMouseEvent',{type:'mouseReleased',pointerType:'pen',x:l,y:t,button:'left',buttons:0})
     await cdp.detach()
+  } else if (type === 'touch') {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x:l, y:t, id:1 }] })
+    for (const [x,y] of [[r,t],[r,b],[l,b],[l,t]])
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y, id:1 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
   } else {
     await page.evaluate(({l,t,r,b,type,finish}) => {
       const source = document.elementFromPoint(l,t)
@@ -56,7 +63,7 @@ async function stroke(page, bounds, type = 'mouse', finish = 'pointerup') {
 }
 test('circle previews and redraw replaces the target', async ({page,chat}) => {
   await open(page,chat)
-  await page.getByRole('button',{name:'Draw to select'}).click()
+  await page.getByRole('switch',{name:'Draw to select'}).check()
   const rows = page.locator('tbody tr[data-item-id]')
   const words = await box(rows.first().locator('td').first(),'design fixation')
   await stroke(page, words)
@@ -72,16 +79,15 @@ test('circle previews and redraw replaces the target', async ({page,chat}) => {
   await expect(page.getByLabel('Selected reference')).toHaveText('Another')
   await expect(page.getByRole('button',{name:'Show answer'})).toBeVisible()
 })
-test('ambiguous, cancelled and touch strokes issue no command', async ({page,chat}) => {
+test('ambiguous and cancelled strokes issue no command and highlighting works when off', async ({page,chat}) => {
   await open(page,chat)
-  const toggle = page.getByRole('button',{name:'Draw to select'})
+  const toggle = page.getByRole('switch',{name:'Draw to select'})
   await toggle.click()
   const cells = page.locator('tbody td')
   const words = await box(cells.first(),'design fixation')
   const last = await box(cells.last(),'CHI')
   await stroke(page,[words[0],words[1],last[2],last[3]])
   await stroke(page,words,'pen','pointercancel')
-  await stroke(page,words,'touch')
   await expect(page.getByLabel('Selected reference')).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Undo'})).toHaveCount(0)
   await toggle.click()
@@ -121,8 +127,66 @@ test('the disclosure shows the first line and the expanded question preserves th
 })
 test('linked text can be circled without following the link', async ({page,chat}) => {
   await open(page,chat,reply+'\n\nRead [these linked words](#destination).')
-  await page.getByRole('button',{name:'Draw to select'}).click()
+  await page.getByRole('switch',{name:'Draw to select'}).check()
   await stroke(page, await box(page.getByRole('link'),'linked'))
   await expect(page.getByLabel('Selected reference')).toHaveText('linked')
   expect(new URL(page.url()).hash).toBe('')
+})
+
+test('a circle starting in reply padding stays drawing instead of highlighting', async ({page,chat}) => {
+  await open(page,chat,'Circle this opening passage.\n\n'+reply)
+  await page.getByText('Draw to select',{exact:true}).click()
+  const words = await box(page.getByText('Circle this opening passage.',{exact:true}),'Circle this opening passage.')
+  const [l,t,r,b] = [words[0]-7,words[1]-3,words[2]+4,words[3]+3]
+  await page.mouse.move(l,t)
+  await page.mouse.down()
+  await expect(page.locator('.draw-outline')).toBeVisible()
+  for (const [x,y] of [[r,t],[r,b],[l,b],[l,t]]) await page.mouse.move(x,y)
+  expect(await page.evaluate(() => getSelection().toString())).toBe('')
+  await page.mouse.up()
+  await expect(page.getByLabel('Selected reference')).toHaveText('Circle this opening passage.')
+  await expect(page.getByRole('switch',{name:'Draw to select'})).toBeChecked()
+})
+
+test('a near-closed curved circle selects text but an open stroke does not', async ({page,chat}) => {
+  await open(page,chat)
+  await page.getByText('Draw to select',{exact:true}).click()
+  const [l,t,r,b] = await box(page.locator('tbody td').first(),'design fixation')
+  await page.mouse.move(l,t)
+  await page.mouse.down()
+  await page.mouse.move((l+r)/2,t)
+  await page.mouse.move(r,b)
+  await page.mouse.up()
+  await expect(page.getByLabel('Selected reference')).toHaveCount(0)
+  const cx=(l+r)/2, cy=(t+b)/2, rx=(r-l)/2+3, ry=(b-t)/2+6
+  await page.mouse.move(cx,cy+ry)
+  await page.mouse.down()
+  for(let i=1;i<=60;i++) {
+    const angle=Math.PI/2 + i/60 * (2*Math.PI - 35*Math.PI/180)
+    await page.mouse.move(cx+rx*Math.cos(angle),cy+ry*Math.sin(angle))
+  }
+  await page.mouse.up()
+  await expect(page.getByLabel('Selected reference')).toHaveText('design fixation')
+})
+
+test.describe('touch drawing', () => {
+  test.use({hasTouch:true,viewport:{width:390,height:844}})
+  test('touch circles select while enabled and normal scrolling returns when disabled', async ({page,chat}) => {
+    await open(page,chat,reply+'\n\n'+'Reading space. '.repeat(500))
+    await page.getByText('Draw to select',{exact:true}).click()
+    const beforeDraw = (await page.locator('tbody td').first().boundingBox()).y
+    await stroke(page,await box(page.locator('tbody td').first(),'design fixation'),'touch')
+    await expect(page.getByLabel('Selected reference')).toHaveText('design fixation')
+    expect(Math.abs((await page.locator('tbody td').first().boundingBox()).y-beforeDraw)).toBeLessThan(1)
+    expect(await page.evaluate(() => getSelection().toString())).toBe('')
+    await page.getByRole('switch',{name:'Draw to select'}).uncheck()
+    const before = await page.evaluate(() => scrollY)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:200,y:700,id:1}]})
+    for(const y of [620,540,460,380,300])
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:200,y,id:1}]})
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before)
+    await cdp.detach()
+  })
 })

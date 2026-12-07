@@ -29,6 +29,7 @@ export function loadSession() {
         if (!Number.isSafeInteger(turn.number) || turn.number < 1 || turn.id !== 'turn-' + turn.number ||
             ids.has(turn.id) || !anchor(turn.anchor) || !['Explain', 'More details', 'Ask a question'].includes(turn.action) ||
             (turn.question !== undefined && !text(turn.question)) || typeof turn.includeGroup !== 'boolean' ||
+            (turn.collapsed !== undefined && typeof turn.collapsed !== 'boolean') ||
             !['pending', 'ready', 'failed'].includes(turn.status) || !text(turn.markdown) ||
             (turn.status === 'ready' && !turn.markdown.trim()) ||
             (turn.error !== undefined && !text(turn.error))) throw new Error('Invalid turn')

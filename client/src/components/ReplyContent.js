@@ -68,6 +68,9 @@ export default defineComponent({
     function itemTitle(item) {
       return item.text || item.cells?.find(cell => /paper|title/i.test(cell.label))?.value || item.cells?.[0]?.value || ''
     }
+    function mutedContent(node) {
+      return typeof node === 'string' ? node : h(node.tag, node.attrs, node.children.map(mutedContent))
+    }
     function itemSelector(item, selected) {
       const label = item.kind === 'row' ? 'Select row' : 'Select item'
       const title = itemTitle(item).trim().replace(/\s+/g, ' ').slice(0, 96)
@@ -91,15 +94,19 @@ export default defineComponent({
       if (node.itemId) attrs['data-item-id'] = node.itemId
       if (node.groupId) attrs['data-group-id'] = node.groupId
       if (item && conversation.dismissedIds.has(item.itemId)) {
-        const stub = [itemTitle(item) + ' · Excluded from follow-ups in this conversation ', h('button', {
-          type: 'button', class: 'btn btn-sm btn-link',
-          onMousedown: event => event.preventDefault(),
-          onClick: () => conversation.setDismissed(node.itemId, false),
-        }, 'Undo')]
+        const status = h('div', { class: 'dismissed-status' }, [
+          h('span', 'Excluded from follow-ups in this conversation'), h('button', {
+            type: 'button', class: 'btn btn-sm btn-link',
+            onMousedown: event => event.preventDefault(),
+            onClick: () => conversation.setDismissed(node.itemId, false),
+          }, 'Undo'),
+        ])
         attrs['data-selection-controls'] = ''
-        if (node.tag === 'li') return h('li', attrs, stub)
+        attrs.class = 'dismissed-item'
+        if (node.tag === 'li') return h('li', attrs, [...node.children.map(mutedContent), status])
         const cells = node.children.filter(child => ['td', 'th'].includes(child.tag))
-        return h('tr', attrs, cells.map((cell, i) => h(cell.tag, cell.attrs, i === 0 ? stub : [])))
+        return h('tr', attrs, cells.map((cell, i) => h(cell.tag, cell.attrs,
+          [...cell.children.map(mutedContent), ...(i === 0 ? [status] : [])])))
       }
       const selected = Boolean(item && conversation.selection?.itemId === item.itemId)
       const selector = item ? itemSelector(item, selected) : null
